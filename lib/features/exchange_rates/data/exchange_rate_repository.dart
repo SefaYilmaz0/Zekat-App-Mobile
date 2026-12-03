@@ -34,6 +34,7 @@ class TruncgilService implements ExchangeRateService {
           buyingPrice: usd,
           sellingPrice: usd,
           lastUpdate: now,
+          source: 'Truncgil',
         ));
       }
 
@@ -45,6 +46,7 @@ class TruncgilService implements ExchangeRateService {
           buyingPrice: eur,
           sellingPrice: eur,
           lastUpdate: now,
+          source: 'Truncgil',
         ));
       }
 
@@ -56,6 +58,7 @@ class TruncgilService implements ExchangeRateService {
           buyingPrice: gold,
           sellingPrice: gold,
           lastUpdate: now,
+          source: 'Truncgil',
         ));
       }
 
@@ -67,6 +70,7 @@ class TruncgilService implements ExchangeRateService {
           buyingPrice: silver,
           sellingPrice: silver,
           lastUpdate: now,
+          source: 'Truncgil',
         ));
       }
 
@@ -94,10 +98,17 @@ class GenelParaService implements ExchangeRateService {
       );
       final data = response.data as Map<String, dynamic>;
 
+      final now = DateTime.now();
       final entries = <ExchangeRateModel>[];
       void addIfValid(dynamic raw, String code, String name) {
         if (raw is Map<String, dynamic>) {
-          final parsed = ExchangeRateModel.fromJson(raw, code, name);
+          final parsed = ExchangeRateModel.fromJson(
+            raw,
+            code,
+            name,
+            source: 'GenelPara',
+            lastUpdate: now,
+          );
           if (parsed.buyingPrice > 0) {
             entries.add(parsed);
           }
@@ -119,10 +130,10 @@ class GenelParaService implements ExchangeRateService {
 class ExchangeRateRepository {
   static const _requiredCodes = {'GOLD', 'SILVER', 'USD', 'EUR'};
 
-  final List<ExchangeRateService> services = [
-    TruncgilService(),
-    GenelParaService(),
-  ];
+  final List<ExchangeRateService> services;
+
+  ExchangeRateRepository({List<ExchangeRateService>? services})
+    : services = services ?? [TruncgilService(), GenelParaService()];
 
   bool _isCompleteValidSet(List<ExchangeRateModel> rates) {
     for (final code in _requiredCodes) {
@@ -162,6 +173,8 @@ class ExchangeRateRepository {
         buyingPrice: CurrencyConstants.defaultUsdRate,
         sellingPrice: CurrencyConstants.defaultUsdRate,
         lastUpdate: fallbackNow,
+        source: 'offline',
+        isFallback: true,
       ),
       ExchangeRateModel(
         currencyCode: 'EUR',
@@ -169,6 +182,8 @@ class ExchangeRateRepository {
         buyingPrice: CurrencyConstants.defaultEurRate,
         sellingPrice: CurrencyConstants.defaultEurRate,
         lastUpdate: fallbackNow,
+        source: 'offline',
+        isFallback: true,
       ),
       ExchangeRateModel(
         currencyCode: 'GOLD',
@@ -176,6 +191,8 @@ class ExchangeRateRepository {
         buyingPrice: CurrencyConstants.defaultGoldRate,
         sellingPrice: CurrencyConstants.defaultGoldRate,
         lastUpdate: fallbackNow,
+        source: 'offline',
+        isFallback: true,
       ),
       ExchangeRateModel(
         currencyCode: 'SILVER',
@@ -183,6 +200,8 @@ class ExchangeRateRepository {
         buyingPrice: CurrencyConstants.defaultSilverRate,
         sellingPrice: CurrencyConstants.defaultSilverRate,
         lastUpdate: fallbackNow,
+        source: 'offline',
+        isFallback: true,
       ),
     ];
   }

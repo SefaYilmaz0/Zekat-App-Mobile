@@ -8,6 +8,7 @@ import '../../../core/domain/app_state.dart';
 import '../../../core/providers/app_state_provider.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/hijri_date_helper.dart';
+import '../../../core/utils/rate_freshness.dart';
 import '../../../core/utils/sect_labels.dart';
 import '../../assets/domain/asset_model.dart';
 import '../../history/domain/history_model.dart';
@@ -28,14 +29,11 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  List<ExchangeRateModel> _rates = [];
-  bool _isLoadingRates = true;
   String _version = '1.0.0';
 
   @override
   void initState() {
     super.initState();
-    _fetchRates();
     _loadVersion();
   }
 
@@ -48,28 +46,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         });
       }
     } catch (_) {}
-  }
-
-  Future<void> _fetchRates({bool forceRefresh = false}) async {
-    if (mounted) {
-      setState(() => _isLoadingRates = true);
-    }
-    try {
-      if (forceRefresh) {
-        ref.invalidate(exchangeRatesProvider);
-      }
-      final rates = await ref.read(exchangeRatesProvider.future);
-      if (mounted) {
-        setState(() {
-          _rates = rates;
-          _isLoadingRates = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() => _isLoadingRates = false);
-      }
-    }
   }
 
   Widget _buildSectionHeader(String title) {
@@ -101,6 +77,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final notifier = ref.read(appStateProvider.notifier);
     final isTr = appState.language == Language.tr;
     final isDark = appState.isDark;
+    final ratesAsync = ref.watch(exchangeRatesProvider);
+    final rates = ratesAsync.value ?? <ExchangeRateModel>[];
+    final isInitialRatesLoading = ratesAsync.isLoading && !ratesAsync.hasValue;
+    final isRefreshingRates = ratesAsync.isLoading && ratesAsync.hasValue;
+    final primaryRate = primaryRateFrom(rates);
+    final rateNow = DateTime.now();
+    final rateStatus = primaryRate != null
+        ? evaluateRateFreshness(
+            lastUpdate: primaryRate.lastUpdate,
+            isFallback: primaryRate.isFallback,
+            now: rateNow,
+          )
+        : null;
+    final isRateWarning =
+        rateStatus == RateFreshnessStatus.stale ||
+        rateStatus == RateFreshnessStatus.fallback;
+    final lastSyncText = primaryRate != null
+        ? formatSettingsLastUpdate(
+            primaryRate.lastUpdate,
+            primaryRate.isFallback,
+            rateNow,
+            source: primaryRate.source,
+            language: appState.language,
+          )
+        : (isTr ? 'Son Güncelleme: --:--' : 'Last Sync: --:--');
     final settingsBox = Hive.box('settings');
     final currencyFormat = settingsBox.get('currency_format', defaultValue: 'auto');
     final zakatMonth = settingsBox.get('zakat_hijri_month') as int?;
@@ -478,46 +479,59 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           // 3. Canlı Piyasa Kurları
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               _buildSectionHeader(isTr ? 'GÜNCEL PİYASA KURLARI' : 'LIVE MARKET RATES'),
               Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Row(
-                  children: [
-                    Text(
-                      isTr
-                          ? 'Son Güncelleme: ${_rates.isNotEmpty ? "${_rates.first.lastUpdate.hour.toString().padLeft(2, '0')}:${_rates.first.lastUpdate.minute.toString().padLeft(2, '0')}" : "--:--"}'
-                          : 'Last Sync: ${_rates.isNotEmpty ? "${_rates.first.lastUpdate.hour.toString().padLeft(2, '0')}:${_rates.first.lastUpdate.minute.toString().padLeft(2, '0')}" : "--:--"}',
-                      style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.refresh_rounded, size: 16),
-                      color: Theme.of(context).primaryColor,
-                      onPressed: () => _fetchRates(forceRefresh: true),
-                      constraints: const BoxConstraints(),
-                      padding: const EdgeInsets.only(left: 4, right: 4),
-                    )
-                  ],
-                ),
+                padding: const EdgeInsets.only(bottom: 4),
+                child: isRefreshingRates
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.primary,
+                        ),
+                      )
+                    : IconButton(
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        color: Theme.of(context).primaryColor,
+                        onPressed: () => ref.invalidate(exchangeRatesProvider),
+                        constraints: const BoxConstraints(),
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      ),
               ),
             ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 4, right: 4, bottom: 8),
+            child: Text(
+              lastSyncText,
+              style: TextStyle(
+                color: isRateWarning
+                    ? (isDark ? Colors.orange.shade300 : Colors.orange.shade800)
+                    : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                fontSize: 12,
+                fontWeight: isRateWarning ? FontWeight.w600 : FontWeight.normal,
+              ),
+            ),
           ),
           _buildCard(
             isDark: isDark,
             children: [
-              if (_isLoadingRates)
+              if (isInitialRatesLoading)
                 const Padding(
                   padding: EdgeInsets.all(24),
                   child: Center(child: CircularProgressIndicator(color: Color(0xFFF3A712))),
                 )
               else ...[
-                _buildRateRow('GOLD', isTr ? 'Gram Altın (24K)' : 'Gold (24K)', Icons.grid_goldenratio_rounded, appState.language, appState),
+                _buildRateRow('GOLD', isTr ? 'Gram Altın (24K)' : 'Gold (24K)', Icons.grid_goldenratio_rounded, appState.language, appState, rates),
                 const Divider(height: 1, indent: 56),
-                _buildRateRow('SILVER', isTr ? 'Gram Gümüş' : 'Gram Silver', Icons.diamond_outlined, appState.language, appState),
+                _buildRateRow('SILVER', isTr ? 'Gram Gümüş' : 'Gram Silver', Icons.diamond_outlined, appState.language, appState, rates),
                 const Divider(height: 1, indent: 56),
-                _buildRateRow('USD', 'Amerikan Doları (USD)', Icons.attach_money_rounded, appState.language, appState),
+                _buildRateRow('USD', 'Amerikan Doları (USD)', Icons.attach_money_rounded, appState.language, appState, rates),
                 const Divider(height: 1, indent: 56),
-                _buildRateRow('EUR', 'Euro (EUR)', Icons.euro_rounded, appState.language, appState),
+                _buildRateRow('EUR', 'Euro (EUR)', Icons.euro_rounded, appState.language, appState, rates),
               ],
             ],
           ),
@@ -674,10 +688,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Widget _buildRateRow(String code, String name, IconData icon, Language lang, AppState appState) {
-    final conversionRate = CurrencyConstants.getConversionRate(appState.currency, _rates);
+  Widget _buildRateRow(
+    String code,
+    String name,
+    IconData icon,
+    Language lang,
+    AppState appState,
+    List<ExchangeRateModel> rates,
+  ) {
+    final conversionRate = CurrencyConstants.getConversionRate(appState.currency, rates);
 
-    final rate = _rates.firstWhere(
+    final rate = rates.firstWhere(
       (r) => r.currencyCode == code,
       orElse: () => ExchangeRateModel(
         currencyCode: code,

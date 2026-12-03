@@ -5,6 +5,7 @@ import '../../../core/domain/enums.dart';
 import '../../../core/providers/app_state_provider.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/hijri_date_helper.dart';
+import '../../../core/utils/rate_freshness.dart';
 import '../../../core/utils/sect_labels.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../calculator/presentation/calculator_provider.dart';
@@ -128,81 +129,144 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
           final assets = assetsAsync.value ?? [];
           final myAssets = assets.where((a) => a.category != AssetCategory.debt).toList();
           final myDebts = assets.where((a) => a.category == AssetCategory.debt).toList();
+          final primaryRate = primaryRateFrom(rates);
+          final rateNow = DateTime.now();
+          final rateStatus = primaryRate != null
+              ? evaluateRateFreshness(
+                  lastUpdate: primaryRate.lastUpdate,
+                  isFallback: primaryRate.isFallback,
+                  now: rateNow,
+                )
+              : null;
+          final rateLabel = primaryRate != null
+              ? rateFreshnessLabel(
+                  primaryRate.lastUpdate,
+                  primaryRate.isFallback,
+                  rateNow,
+                  source: primaryRate.source,
+                  language: appState.language,
+                )
+              : null;
+          final isRateWarning =
+              rateStatus == RateFreshnessStatus.stale ||
+              rateStatus == RateFreshnessStatus.fallback;
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 8, bottom: 80),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Hero Card (Dark Slate Grey)
-                Container(
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF2E3643),
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.1),
-                        blurRadius: 10,
-                        offset: const Offset(0, 5),
-                      )
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(24),
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: CustomPaint(painter: GridPatternPainter()),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
-                          child: Column(
-                            children: [
-                              Text(
-                                isTr ? 'TOPLAM ÖDENECEK ZEKAT' : 'TOTAL ZAKAT',
-                                style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.5),
-                              ),
-                              const SizedBox(height: 8),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  '${appState.currency.symbol}${formatCurrency(calc.zakatToPay, appState.language)}',
-                                  style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.bold, letterSpacing: -1),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                HijriDateHelper.formatHijri(DateTime.now(), appState.language),
-                                style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 13, fontWeight: FontWeight.w500),
-                              ),
-                              const SizedBox(height: 12),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.3),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.info_outline_rounded, color: Colors.white, size: 16),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      calc.isNisabReached ? (isTr ? 'NİSAB MİKTARI ÜSTÜNDE' : 'ABOVE NISAB THRESHOLD') : (isTr ? 'NİSAB MİKTARI ALTINDA' : 'BELOW NISAB THRESHOLD'),
-                                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
-                                    ),
-                                  ],
-                                ),
-                              )
-                            ],
-                          ),
-                        ),
+          return RefreshIndicator(
+            color: AppColors.primary,
+            onRefresh: () async {
+              ref.invalidate(exchangeRatesProvider);
+              await ref.read(exchangeRatesProvider.future);
+            },
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.only(left: 16, right: 16, top: 8, bottom: 80),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Hero Card (Dark Slate Grey)
+                  Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2E3643),
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.1),
+                          blurRadius: 10,
+                          offset: const Offset(0, 5),
+                        )
                       ],
                     ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(24),
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: CustomPaint(painter: GridPatternPainter()),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
+                            child: Column(
+                              children: [
+                                Text(
+                                  isTr ? 'TOPLAM ÖDENECEK ZEKAT' : 'TOTAL ZAKAT',
+                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.5),
+                                ),
+                                const SizedBox(height: 8),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    '${appState.currency.symbol}${formatCurrency(calc.zakatToPay, appState.language)}',
+                                    style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.bold, letterSpacing: -1),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  HijriDateHelper.formatHijri(DateTime.now(), appState.language),
+                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 13, fontWeight: FontWeight.w500),
+                                ),
+                                const SizedBox(height: 12),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.3),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.info_outline_rounded, color: Colors.white, size: 16),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        calc.isNisabReached ? (isTr ? 'NİSAB MİKTARI ÜSTÜNDE' : 'ABOVE NISAB THRESHOLD') : (isTr ? 'NİSAB MİKTARI ALTINDA' : 'BELOW NISAB THRESHOLD'),
+                                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 24),
+                  if (rateLabel != null) ...[
+                    const SizedBox(height: 10),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (!isRateWarning) ...[
+                            Icon(
+                              Icons.schedule_rounded,
+                              size: 14,
+                              color: appState.isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Flexible(
+                            child: Text(
+                              rateLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: isRateWarning ? FontWeight.w600 : FontWeight.w500,
+                                color: isRateWarning
+                                    ? (appState.isDark ? Colors.orange.shade300 : Colors.orange.shade800)
+                                    : (appState.isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ] else
+                    const SizedBox(height: 24),
 
                 // Zakat Anniversary Countdown Card
                 ValueListenableBuilder<Box>(
@@ -524,6 +588,7 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
                   ),
                 ),
               ],
+            ),
             ),
           );
         },

@@ -193,7 +193,7 @@ Bu doküman, yeni bir oturumun önceki konuşma geçmişine ihtiyaç duymadan pl
 | Faz | Başlık | Durum |
 |---|---|---|
 | Faz 1 | Doğruluk ve Fıkıh Düzeltmeleri | ✅ Tamamlandı (`faz-1-dogruluk`, `44cf2b3`) |
-| Faz 2 | Kur Şeffaflığı | ⬜ Bekliyor |
+| Faz 2 | Kur Şeffaflığı | ✅ Tamamlandı (`faz-2-kur`) |
 | Faz 3 | Ödeme Akışı | ⬜ Bekliyor |
 | Faz 4 | Havl ve Hatırlatıcılar | ⬜ Bekliyor |
 | Faz 5 | UX Sadeleştirme ve Erişilebilirlik | ⬜ Bekliyor |
