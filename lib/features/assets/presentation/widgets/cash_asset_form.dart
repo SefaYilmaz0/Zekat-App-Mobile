@@ -6,6 +6,7 @@ import '../../../../core/domain/enums.dart';
 import '../../../../core/providers/app_state_provider.dart';
 import '../../../../core/constants/currency_constants.dart';
 import '../../../../core/theme.dart';
+import '../../../../core/utils/number_parser.dart';
 import '../../../../core/presentation/widgets/app_form_controls.dart';
 import '../../domain/asset_model.dart';
 import '../../../exchange_rates/presentation/exchange_rate_provider.dart';
@@ -32,7 +33,9 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
     super.initState();
     if (widget.existingAsset != null) {
       _currency = widget.existingAsset!.details?['currency'] ?? 'TRY';
-      _cashAmountController.text = widget.existingAsset!.details?['originalAmount'] ?? '';
+      final rawAmount = widget.existingAsset!.details?['originalAmount']?.toString() ?? '';
+      final parsedAmount = double.tryParse(rawAmount);
+      _cashAmountController.text = parsedAmount != null ? formatForInput(parsedAmount) : rawAmount;
       _isShortTerm = widget.existingAsset!.details?['isShortTerm'] != false;
     }
   }
@@ -53,7 +56,7 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
     final conversionRate = CurrencyConstants.getConversionRate(appState.currency, rates);
     final currentRate = CurrencyConstants.getCurrencyToTryRate(_currency, rates);
 
-    final amount = double.tryParse(_cashAmountController.text) ?? 0.0;
+    final amount = parseLocalizedNumber(_cashAmountController.text) ?? 0.0;
     final totalValueTRY = amount * currentRate;
     final totalValueConverted = totalValueTRY / conversionRate;
 
@@ -109,7 +112,13 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (val) => setState(() {}),
-            validator: (val) => val == null || val.isEmpty ? (isTr ? 'Lütfen geçerli bir tutar girin' : 'Please enter a valid amount') : null,
+            validator: (val) {
+              final parsed = parseLocalizedNumber(val ?? '');
+              if (parsed == null || parsed <= 0) {
+                return isTr ? 'Geçerli bir sayı girin (örn. 1250,50)' : 'Enter a valid number (e.g. 1250.50)';
+              }
+              return null;
+            },
           ),
           if (widget.category == AssetCategory.debt) ...[
             const SizedBox(height: 16),
@@ -177,7 +186,7 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
                       value: totalValueTRY,
                       details: {
                         'currency': _currency,
-                        'originalAmount': _cashAmountController.text,
+                        'originalAmount': amount.toString(),
                         'exchangeRate': currentRate,
                         'isShortTerm': _isShortTerm,
                       },

@@ -249,7 +249,7 @@ void main() {
       expect(result.zakatToPay, equals(684800.0 * 0.025));
     });
 
-    test('7. Şafii ve Maliki: Eldeki zekatlık varlıktan borç DÜŞÜLMEZ', () {
+    test('7. Şafii: Eldeki zekatlık varlıktan borç DÜŞÜLMEZ', () {
       final appState = createAppState(sect: Sect.safi);
       // 100 gr altın = 684.800 TL
       // 300.000 TL borç olsa dahi Şafii'de matrahtan düşülmez
@@ -292,10 +292,51 @@ void main() {
       expect(result.zakatToPay, equals(684800.0 * 0.025));
     });
 
-    test('8. Gümüş Nisabı (595 gr): Gümüş nisabı seçildiğinde eşik 595 * gümüş kuru olmalıdır', () {
+    test('7b. Maliki: Kısa vadeli borç matrahtan DÜŞÜLÜR', () {
+      final appState = createAppState(sect: Sect.maliki);
+      final assets = [
+        AssetModel(
+          id: '1',
+          name: '24K Altın',
+          category: AssetCategory.gold,
+          value: 100 * testGoldRate,
+          details: {
+            'goldType': 'Gram',
+            'purity': '24',
+            'quantity': '100',
+            'unitPrice': testGoldRate.toString(),
+          },
+        ),
+        AssetModel(
+          id: '2',
+          name: 'Kısa Vadeli Borç',
+          category: AssetCategory.debt,
+          value: 300000.0,
+          details: {
+            'currency': 'TRY',
+            'originalAmount': '300000',
+            'isShortTerm': true,
+          },
+        ),
+      ];
+
+      final result = service.calculate(
+        appState: appState,
+        assets: assets,
+        goldRate: testGoldRate,
+        silverRate: testSilverRate,
+        exchangeRates: testRates,
+      );
+
+      expect(result.netZakatableAmount, equals(384800.0));
+      expect(result.isNisabReached, isFalse);
+      expect(result.zakatToPay, equals(0.0));
+    });
+
+    test('8. Gümüş Nisabı (561 gr): Gümüş nisabı seçildiğinde eşik 561 * gümüş kuru olmalıdır', () {
       final appState = createAppState(nisabType: NisabType.silver);
-      // Gümüş nisap eşiği = 595 * 102 = 60.690 TL
-      // 700 gr 999 ayar gümüş = 700 * 102 = 71.400 TL (> 60.690 TL)
+      // Gümüş nisap eşiği = 561 * 102 = 57.222 TL
+      // 700 gr 999 ayar gümüş = 700 * 102 = 71.400 TL (> 57.222 TL)
       final assets = [
         AssetModel(
           id: '1',
@@ -317,7 +358,7 @@ void main() {
         exchangeRates: testRates,
       );
 
-      expect(result.nisabThreshold, equals(595 * testSilverRate));
+      expect(result.nisabThreshold, equals(561 * testSilverRate));
       expect(result.isNisabReached, isTrue);
       expect(result.zakatToPay, equals(71400.0 * 0.025));
     });
@@ -500,6 +541,87 @@ void main() {
       );
 
       expect(val, closeTo(10 * 1.64 * testGoldRate, 0.01));
+    });
+
+    test('15. Öşür Nisabı (653 kg): Şafii mezhebinde 500 kg mahsulden öşür alınmaz', () {
+      final appState = createAppState(sect: Sect.safi);
+      final assets = [
+        AssetModel(
+          id: '1',
+          name: 'Buğday',
+          category: AssetCategory.agriculture,
+          value: 100000.0,
+          details: {
+            'irrigationType': 'natural',
+            'quantityKg': 500.0,
+          },
+        ),
+      ];
+
+      final result = service.calculate(
+        appState: appState,
+        assets: assets,
+        goldRate: testGoldRate,
+        silverRate: testSilverRate,
+        exchangeRates: testRates,
+      );
+
+      expect(result.totalAssets, equals(100000.0));
+      expect(result.agricultureZakat, equals(0.0));
+      expect(result.zakatToPay, equals(0.0));
+    });
+
+    test('16. Öşür Nisabı (653 kg): Hanefi mezhebinde 500 kg mahsulden öşür hesaplanır', () {
+      final appState = createAppState(sect: Sect.hanefi);
+      final assets = [
+        AssetModel(
+          id: '1',
+          name: 'Buğday',
+          category: AssetCategory.agriculture,
+          value: 100000.0,
+          details: {
+            'irrigationType': 'natural',
+            'quantityKg': 500.0,
+          },
+        ),
+      ];
+
+      final result = service.calculate(
+        appState: appState,
+        assets: assets,
+        goldRate: testGoldRate,
+        silverRate: testSilverRate,
+        exchangeRates: testRates,
+      );
+
+      expect(result.agricultureZakat, equals(10000.0));
+      expect(result.zakatToPay, equals(10000.0));
+    });
+
+    test('17. Öşür Nisabı (653 kg): Şafii mezhebinde kg belirtilmezse öşür hesaplanır', () {
+      final appState = createAppState(sect: Sect.safi);
+      final assets = [
+        AssetModel(
+          id: '1',
+          name: 'Buğday',
+          category: AssetCategory.agriculture,
+          value: 100000.0,
+          details: {
+            'irrigationType': 'natural',
+          },
+        ),
+      ];
+
+      final result = service.calculate(
+        appState: appState,
+        assets: assets,
+        goldRate: testGoldRate,
+        silverRate: testSilverRate,
+        exchangeRates: testRates,
+      );
+
+      expect(result.agricultureZakat, equals(10000.0));
+      expect(result.zakatToPay, equals(10000.0));
     });
   });
 }

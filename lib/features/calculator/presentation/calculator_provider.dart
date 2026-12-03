@@ -11,8 +11,7 @@ import '../domain/zakat_calculator_service.dart';
 final zakatCalculatorServiceProvider = Provider((ref) => ZakatCalculatorService());
 
 final goldRateProvider = FutureProvider<double>((ref) async {
-  final repo = ref.watch(exchangeRateRepositoryProvider);
-  final rates = await repo.getRates();
+  final rates = await ref.watch(exchangeRatesProvider.future);
   final goldRate = rates.firstWhere(
     (rate) => rate.currencyCode == 'GOLD',
     orElse: () => ExchangeRateModel(
@@ -27,8 +26,7 @@ final goldRateProvider = FutureProvider<double>((ref) async {
 });
 
 final silverRateProvider = FutureProvider<double>((ref) async {
-  final repo = ref.watch(exchangeRateRepositoryProvider);
-  final rates = await repo.getRates();
+  final rates = await ref.watch(exchangeRatesProvider.future);
   final silverRate = rates.firstWhere(
     (rate) => rate.currencyCode == 'SILVER',
     orElse: () => ExchangeRateModel(

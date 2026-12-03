@@ -6,6 +6,7 @@ import '../../../../core/domain/enums.dart';
 import '../../../../core/providers/app_state_provider.dart';
 import '../../../../core/constants/currency_constants.dart';
 import '../../../../core/theme.dart';
+import '../../../../core/utils/number_parser.dart';
 import '../../../../core/presentation/widgets/app_form_controls.dart';
 import '../../domain/asset_model.dart';
 import '../../../exchange_rates/presentation/exchange_rate_provider.dart';
@@ -33,7 +34,9 @@ class _LivestockAssetFormState extends ConsumerState<LivestockAssetForm> {
     super.initState();
     if (widget.existingAsset != null) {
       _livestockType = widget.existingAsset!.details?['livestockType'] ?? 'Koyun/Keçi';
-      _livestockQuantityController.text = widget.existingAsset!.details?['quantity'] ?? '';
+      final rawQty = widget.existingAsset!.details?['quantity']?.toString() ?? '';
+      final parsedQty = double.tryParse(rawQty);
+      _livestockQuantityController.text = parsedQty != null ? formatForInput(parsedQty) : rawQty;
       _isTrade = widget.existingAsset!.details?['isTrade'] == 'true';
     }
   }
@@ -56,12 +59,12 @@ class _LivestockAssetFormState extends ConsumerState<LivestockAssetForm> {
 
     if (widget.existingAsset != null && !_isInitialized && rates.isNotEmpty) {
       final storedUnitPrice = double.tryParse(widget.existingAsset!.details?['unitPrice'] ?? '') ?? 0.0;
-      _livestockUnitPriceController.text = (storedUnitPrice / conversionRate).toStringAsFixed(2);
+      _livestockUnitPriceController.text = formatForInput(storedUnitPrice / conversionRate);
       _isInitialized = true;
     }
 
-    final quantity = double.tryParse(_livestockQuantityController.text) ?? 0.0;
-    final unitPriceConverted = double.tryParse(_livestockUnitPriceController.text) ?? 0.0;
+    final quantity = parseLocalizedNumber(_livestockQuantityController.text) ?? 0.0;
+    final unitPriceConverted = parseLocalizedNumber(_livestockUnitPriceController.text) ?? 0.0;
     final totalValueConverted = quantity * unitPriceConverted;
     final totalValueTRY = totalValueConverted * conversionRate;
 
@@ -122,9 +125,15 @@ class _LivestockAssetFormState extends ConsumerState<LivestockAssetForm> {
               labelText: isTr ? 'Adet' : 'Quantity',
               suffixText: isTr ? 'adet' : 'pcs',
             ),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: TextInputType.number,
             onChanged: (val) => setState(() {}),
-            validator: (val) => val == null || val.isEmpty ? (isTr ? 'Lütfen bir miktar girin' : 'Please enter a quantity') : null,
+            validator: (val) {
+              final parsed = parseLocalizedNumber(val ?? '');
+              if (parsed == null || parsed <= 0 || parsed != parsed.truncateToDouble()) {
+                return isTr ? 'Geçerli bir tam sayı girin (örn. 40)' : 'Enter a valid whole number (e.g. 40)';
+              }
+              return null;
+            },
           ),
           const SizedBox(height: 16),
           TextFormField(
@@ -136,7 +145,13 @@ class _LivestockAssetFormState extends ConsumerState<LivestockAssetForm> {
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (val) => setState(() {}),
-            validator: (val) => val == null || val.isEmpty ? (isTr ? 'Lütfen bir birim değer girin' : 'Please enter a unit value') : null,
+            validator: (val) {
+              final parsed = parseLocalizedNumber(val ?? '');
+              if (parsed == null || parsed <= 0) {
+                return isTr ? 'Geçerli bir sayı girin (örn. 1250,50)' : 'Enter a valid number (e.g. 1250.50)';
+              }
+              return null;
+            },
           ),
           const SizedBox(height: 8),
           // Akıllı Piyasa Fiyatı Ön Tanımları (Smart Presets)
@@ -182,7 +197,7 @@ class _LivestockAssetFormState extends ConsumerState<LivestockAssetForm> {
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   onPressed: () {
                     setState(() {
-                      _livestockUnitPriceController.text = convertedPreset.toStringAsFixed(0);
+                      _livestockUnitPriceController.text = formatForInput(convertedPreset.roundToDouble());
                     });
                   },
                 );
@@ -213,7 +228,7 @@ class _LivestockAssetFormState extends ConsumerState<LivestockAssetForm> {
                       value: totalValueTRY,
                       details: {
                         'livestockType': _livestockType,
-                        'quantity': _livestockQuantityController.text,
+                        'quantity': quantity.toInt().toString(),
                         'unitPrice': (unitPriceConverted * conversionRate).toString(),
                         'isTrade': _isTrade.toString(),
                       },

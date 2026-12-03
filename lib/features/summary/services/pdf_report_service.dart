@@ -7,6 +7,7 @@ import '../../../../core/domain/app_state.dart';
 import '../../../../core/constants/currency_constants.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/hijri_date_helper.dart';
+import '../../../../core/utils/sect_labels.dart';
 import '../../assets/domain/asset_model.dart';
 import '../../calculator/domain/calculation_result.dart';
 
@@ -99,12 +100,12 @@ class PdfReportService {
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
                 pw.Text(
-                  '${isTr ? "Mezhep" : "Sect"}: ${appState.sect.name.toUpperCase()}',
+                  '${isTr ? "Mezhep" : "Sect"}: ${sectLabel(appState.sect, appState.language)}',
                   style: const pw.TextStyle(
                       fontSize: 11, color: PdfColors.grey800),
                 ),
                 pw.Text(
-                  '${isTr ? "Nisab Türü" : "Nisab Type"}: ${appState.nisabType == NisabType.gold ? (isTr ? "Altın (80.18 gr)" : "Gold (80.18 gr)") : (isTr ? "Gümüş (595 gr)" : "Silver (595 gr)")}',
+                  '${isTr ? "Nisab Türü" : "Nisab Type"}: ${appState.nisabType == NisabType.gold ? (isTr ? "Altın (80.18 gr)" : "Gold (80.18 gr)") : (isTr ? "Gümüş (561 gr)" : "Silver (561 gr)")}',
                   style: const pw.TextStyle(
                       fontSize: 11, color: PdfColors.grey800),
                 ),
@@ -141,7 +142,7 @@ class PdfReportService {
                       ),
                       pw.SizedBox(height: 8),
                       pw.Text(
-                        '$sym${calc.isNisabReached ? formatCurrency(calc.zakatToPay, appState.language) : formatCurrency(0.0, appState.language)}',
+                        '$sym${formatCurrency(calc.zakatToPay, appState.language)}',
                         style: pw.TextStyle(
                           color: PdfColor.fromHex('#F3A712'),
                           fontSize: 24,
@@ -161,7 +162,11 @@ class PdfReportService {
                     child: pw.Text(
                       calc.isNisabReached
                           ? (isTr ? 'NİSAB ÜSTÜNDE' : 'ABOVE NISAB')
-                          : (isTr ? 'NİSABIN ALTINDA' : 'BELOW NISAB'),
+                          : (calc.zakatToPay > 0
+                              ? (isTr
+                                  ? 'Nisap altında; yalnızca öşür/hayvan zekatı hesaplandı'
+                                  : 'Below Nisab; only Ushr/livestock zakat calculated')
+                              : (isTr ? 'NİSABIN ALTINDA' : 'BELOW NISAB')),
                       style: const pw.TextStyle(
                         color: PdfColors.white,
                         fontSize: 10,
@@ -375,12 +380,12 @@ class PdfReportService {
               alignment: pw.Alignment.center,
               child: pw.Text(
                 isTr
-                    ? (appState.sect == Sect.hanefi || appState.sect == Sect.hanbeli
-                        ? 'Bu rapor ZekatApp ile üretilmiştir. ${appState.sect.name.toUpperCase()} mezhebine göre vadesi gelmiş borçlar matrahtan düşülmüştür.'
-                        : 'Bu rapor ZekatApp ile üretilmiştir. ${appState.sect.name.toUpperCase()} mezhebine göre borçlar düşülmeksizin zekat hesaplanmıştır.')
-                    : (appState.sect == Sect.hanefi || appState.sect == Sect.hanbeli
-                        ? 'Generated with ZakatApp according to ${appState.sect.name.toUpperCase()} school (due debts deducted).'
-                        : 'Generated with ZakatApp according to ${appState.sect.name.toUpperCase()} school (debts not deducted).'),
+                    ? (appState.sect != Sect.safi
+                        ? 'Bu rapor ZekatApp ile üretilmiştir. ${sectLabel(appState.sect, appState.language)} mezhebine göre vadesi gelmiş borçlar matrahtan düşülmüştür.'
+                        : 'Bu rapor ZekatApp ile üretilmiştir. ${sectLabel(appState.sect, appState.language)} mezhebine göre borçlar düşülmeksizin zekat hesaplanmıştır.')
+                    : (appState.sect != Sect.safi
+                        ? 'Generated with ZakatApp according to ${sectLabel(appState.sect, appState.language)} school (due debts deducted).'
+                        : 'Generated with ZakatApp according to ${sectLabel(appState.sect, appState.language)} school (debts not deducted).'),
                 style: const pw.TextStyle(
                     fontSize: 8,
                     color: PdfColors.grey600,

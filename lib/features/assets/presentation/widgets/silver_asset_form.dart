@@ -6,6 +6,7 @@ import '../../../../core/domain/enums.dart';
 import '../../../../core/providers/app_state_provider.dart';
 import '../../../../core/constants/currency_constants.dart';
 import '../../../../core/theme.dart';
+import '../../../../core/utils/number_parser.dart';
 import '../../../../core/presentation/widgets/app_form_controls.dart';
 import '../../domain/asset_model.dart';
 import '../../../calculator/presentation/calculator_provider.dart';
@@ -34,7 +35,9 @@ class _SilverAssetFormState extends ConsumerState<SilverAssetForm> {
     if (widget.existingAsset != null) {
       _silverType = widget.existingAsset!.details?['silverType'] ?? 'Gram';
       _purity = widget.existingAsset!.details?['purity'] ?? '925';
-      _silverQuantityController.text = widget.existingAsset!.details?['quantity'] ?? '';
+      final rawQty = widget.existingAsset!.details?['quantity']?.toString() ?? '';
+      final parsedQty = double.tryParse(rawQty);
+      _silverQuantityController.text = parsedQty != null ? formatForInput(parsedQty) : rawQty;
       _isJewelry = widget.existingAsset!.details?['isJewelry'] ?? false;
     }
   }
@@ -75,7 +78,7 @@ class _SilverAssetFormState extends ConsumerState<SilverAssetForm> {
     }
 
     final unitPriceTRY = getUnitSilverPrice();
-    final quantity = double.tryParse(_silverQuantityController.text) ?? 0.0;
+    final quantity = parseLocalizedNumber(_silverQuantityController.text) ?? 0.0;
     final totalValueTRY = quantity * unitPriceTRY;
 
     final unitPriceConverted = unitPriceTRY / conversionRate;
@@ -145,7 +148,13 @@ class _SilverAssetFormState extends ConsumerState<SilverAssetForm> {
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (val) => setState(() {}),
-            validator: (val) => val == null || val.isEmpty ? (isTr ? 'Lütfen bir miktar girin' : 'Please enter a quantity') : null,
+            validator: (val) {
+              final parsed = parseLocalizedNumber(val ?? '');
+              if (parsed == null || parsed <= 0) {
+                return isTr ? 'Geçerli bir sayı girin (örn. 1250,50)' : 'Enter a valid number (e.g. 1250.50)';
+              }
+              return null;
+            },
           ),
           const SizedBox(height: 16),
           SwitchListTile(
@@ -195,7 +204,7 @@ class _SilverAssetFormState extends ConsumerState<SilverAssetForm> {
                       details: {
                         'silverType': _silverType,
                         'purity': _purity,
-                        'quantity': _silverQuantityController.text,
+                        'quantity': quantity.toString(),
                         'unitPrice': unitPriceTRY.toString(),
                         'isJewelry': _isJewelry,
                       },

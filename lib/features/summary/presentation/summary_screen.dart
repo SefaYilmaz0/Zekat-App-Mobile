@@ -5,6 +5,7 @@ import '../../../core/domain/enums.dart';
 import '../../../core/providers/app_state_provider.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/hijri_date_helper.dart';
+import '../../../core/utils/sect_labels.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../calculator/presentation/calculator_provider.dart';
 import '../../assets/domain/asset_model.dart';
@@ -108,8 +109,8 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
               onPressed: () {
                 final sym = appState.currency.symbol;
                 final text = isTr
-                    ? 'ZekatApp ile hesaplanan Toplam Zekat Tutarı: $sym${calc.isNisabReached ? formatCurrency(calc.zakatToPay, appState.language) : formatCurrency(0.0, appState.language)}\nNisab Sınırı: $sym${formatCurrency(calc.nisabThreshold, appState.language, decimalDigits: 0)}\nNet Varlık: $sym${formatCurrency(calc.netZakatableAmount, appState.language, decimalDigits: 0)}'
-                    : 'Total Zakat calculated with ZakatApp: $sym${calc.isNisabReached ? formatCurrency(calc.zakatToPay, appState.language) : formatCurrency(0.0, appState.language)}\nNisab Limit: $sym${formatCurrency(calc.nisabThreshold, appState.language, decimalDigits: 0)}\nNet Worth: $sym${formatCurrency(calc.netZakatableAmount, appState.language, decimalDigits: 0)}';
+                    ? 'ZekatApp ile hesaplanan Toplam Zekat Tutarı: $sym${formatCurrency(calc.zakatToPay, appState.language)}\nNisab Sınırı: $sym${formatCurrency(calc.nisabThreshold, appState.language, decimalDigits: 0)}\nNet Varlık: $sym${formatCurrency(calc.netZakatableAmount, appState.language, decimalDigits: 0)}'
+                    : 'Total Zakat calculated with ZakatApp: $sym${formatCurrency(calc.zakatToPay, appState.language)}\nNisab Limit: $sym${formatCurrency(calc.nisabThreshold, appState.language, decimalDigits: 0)}\nNet Worth: $sym${formatCurrency(calc.netZakatableAmount, appState.language, decimalDigits: 0)}';
                 SharePlus.instance.share(ShareParams(text: text));
               },
             ),
@@ -166,7 +167,7 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
                               FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  '${appState.currency.symbol}${calc.isNisabReached ? formatCurrency(calc.zakatToPay, appState.language) : formatCurrency(0.0, appState.language)}',
+                                  '${appState.currency.symbol}${formatCurrency(calc.zakatToPay, appState.language)}',
                                   style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.bold, letterSpacing: -1),
                                 ),
                               ),
@@ -510,12 +511,12 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
                       Expanded(
                         child: Text(
                           isTr 
-                            ? (appState.sect == Sect.hanefi || appState.sect == Sect.hanbeli
-                                ? "Zekat hesaplaması, ${appState.sect.name.toUpperCase()} mezhebine uygun olarak mevcut varlıklarınızdan vadesi gelmiş borçlarınız düşüldükten sonra kalan net matrahın %2.5'i (1/40) üzerinden yapılmıştır."
-                                : "Zekat hesaplaması, ${appState.sect.name.toUpperCase()} mezhebine uygun olarak elde mevcut zekata tabi varlıklar üzerinden doğrudan (borçlar düşülmeksizin) %2.5 (1/40) olarak yapılmıştır.")
-                            : (appState.sect == Sect.hanefi || appState.sect == Sect.hanbeli
-                                ? "Zakat calculation is based on 2.5% (1/40) of your net wealth after deducting due debts, according to the ${appState.sect.name.toUpperCase()} school."
-                                : "Zakat calculation is based on 2.5% (1/40) directly on eligible assets without deducting debts, according to the ${appState.sect.name.toUpperCase()} school."),
+                            ? (appState.sect != Sect.safi
+                                ? "Zekat hesaplaması, ${sectLabel(appState.sect, appState.language)} mezhebine uygun olarak mevcut varlıklarınızdan vadesi gelmiş borçlarınız düşüldükten sonra kalan net matrahın %2.5'i (1/40) üzerinden yapılmıştır."
+                                : "Zekat hesaplaması, ${sectLabel(appState.sect, appState.language)} mezhebine uygun olarak elde mevcut zekata tabi varlıklar üzerinden doğrudan (borçlar düşülmeksizin) %2.5 (1/40) olarak yapılmıştır.")
+                            : (appState.sect != Sect.safi
+                                ? "Zakat calculation is based on 2.5% (1/40) of your net wealth after deducting due debts, according to the ${sectLabel(appState.sect, appState.language)} school."
+                                : "Zakat calculation is based on 2.5% (1/40) directly on eligible assets without deducting debts, according to the ${sectLabel(appState.sect, appState.language)} school."),
                           style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.5),
                         ),
                       )

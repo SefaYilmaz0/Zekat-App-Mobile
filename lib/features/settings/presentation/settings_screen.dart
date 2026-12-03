@@ -8,9 +8,9 @@ import '../../../core/domain/app_state.dart';
 import '../../../core/providers/app_state_provider.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/hijri_date_helper.dart';
+import '../../../core/utils/sect_labels.dart';
 import '../../assets/domain/asset_model.dart';
 import '../../history/domain/history_model.dart';
-import '../../exchange_rates/data/exchange_rate_repository.dart';
 import '../../exchange_rates/presentation/exchange_rate_provider.dart';
 import '../../exchange_rates/domain/exchange_rate_model.dart';
 import '../../calculator/presentation/calculator_provider.dart';
@@ -50,15 +50,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } catch (_) {}
   }
 
-  Future<void> _fetchRates() async {
-    setState(() => _isLoadingRates = true);
-    final repo = ExchangeRateRepository();
-    final rates = await repo.getRates();
+  Future<void> _fetchRates({bool forceRefresh = false}) async {
     if (mounted) {
-      setState(() {
-        _rates = rates;
-        _isLoadingRates = false;
-      });
+      setState(() => _isLoadingRates = true);
+    }
+    try {
+      if (forceRefresh) {
+        ref.invalidate(exchangeRatesProvider);
+      }
+      final rates = await ref.read(exchangeRatesProvider.future);
+      if (mounted) {
+        setState(() {
+          _rates = rates;
+          _isLoadingRates = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isLoadingRates = false);
+      }
     }
   }
 
@@ -158,16 +168,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   value: appState.sect,
                   isDark: isDark,
                   items: Sect.values.map((s) {
-                    String label;
-                    switch (s) {
-                      case Sect.hanefi: label = isTr ? 'Hanefi' : 'Hanafi'; break;
-                      case Sect.safi: label = isTr ? 'Şafii' : 'Shafi\'i'; break;
-                      case Sect.maliki: label = isTr ? 'Maliki' : 'Maliki'; break;
-                      case Sect.hanbeli: label = isTr ? 'Hanbeli' : 'Hanbali'; break;
-                    }
                     return DropdownMenuItem(
                       value: s,
-                      child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                      child: Text(sectLabel(s, appState.language), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                     );
                   }).toList(),
                   onChanged: (val) {
@@ -203,7 +206,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                     DropdownMenuItem(
                       value: NisabType.silver,
-                      child: Text(isTr ? 'Gümüş (595 gr)' : 'Silver (595 gr)', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                      child: Text(isTr ? 'Gümüş (561 gr)' : 'Silver (561 gr)', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                     ),
                   ],
                   onChanged: (val) {
@@ -490,7 +493,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     IconButton(
                       icon: const Icon(Icons.refresh_rounded, size: 16),
                       color: Theme.of(context).primaryColor,
-                      onPressed: _fetchRates,
+                      onPressed: () => _fetchRates(forceRefresh: true),
                       constraints: const BoxConstraints(),
                       padding: const EdgeInsets.only(left: 4, right: 4),
                     )

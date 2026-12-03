@@ -35,8 +35,8 @@ class SectSelectionScreen extends ConsumerWidget {
         'title': 'Maliki',
         'icon': Icons.history_edu_rounded,
         'desc': isTr
-            ? 'Şafi mezhebi ile benzer hesaplama yöntemleri kullanılır.'
-            : 'Similar calculation methods as the Shafi\'i sect are used.',
+            ? 'Borçlar nakit, altın ve gümüş zekatından düşülür.'
+            : 'Debts are deducted from cash, gold and silver.',
       },
       {
         'id': Sect.hanbeli,
