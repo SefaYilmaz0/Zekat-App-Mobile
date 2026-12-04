@@ -20,6 +20,7 @@ import '../../../core/services/notification_service.dart';
 import '../../../core/theme.dart';
 import '../../../core/presentation/widgets/app_card.dart';
 import '../../../core/presentation/widgets/app_form_controls.dart';
+import '../../../core/presentation/widgets/havl_date_dialog.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -314,7 +315,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
                 ),
                 trailing: InkWell(
-                  onTap: () => _showZakatDateDialog(context, settingsBox, isTr, appState.language, zakatMonth, zakatDay),
+                  onTap: () => _openZakatDateDialog(context, settingsBox, appState.language, zakatMonth, zakatDay),
                   borderRadius: BorderRadius.circular(10),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -344,7 +345,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ),
                 ),
-                onTap: () => _showZakatDateDialog(context, settingsBox, isTr, appState.language, zakatMonth, zakatDay),
+                onTap: () => _openZakatDateDialog(context, settingsBox, appState.language, zakatMonth, zakatDay),
               ),
             ],
           ),
@@ -812,102 +813,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  void _showZakatDateDialog(BuildContext context, Box settingsBox, bool isTr, Language lang, int? currentMonth, int? currentDay) {
-    int selectedMonth = currentMonth ?? 9; // Default to Ramadan
-    int selectedDay = currentDay ?? 1;
-
-    showDialog(
+  Future<void> _openZakatDateDialog(
+    BuildContext context,
+    Box settingsBox,
+    Language lang,
+    int? currentMonth,
+    int? currentDay,
+  ) async {
+    final changed = await HavlDateDialog.show(
       context: context,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setStateDialog) {
-            return AlertDialog(
-              backgroundColor: Theme.of(context).colorScheme.surface,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              title: Text(isTr ? 'Zekat Yıl Dönümü' : 'Zakat Anniversary', style: const TextStyle(fontWeight: FontWeight.bold)),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    isTr ? 'Zekatınızı her yıl ödediğiniz Hicri tarihi seçin. (Örn: 15 Ramazan)' : 'Select the Hijri date you pay your Zakat every year.',
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 1,
-                        child: DropdownButton<int>(
-                          value: selectedDay,
-                          isExpanded: true,
-                          items: List.generate(30, (i) => i + 1).map((d) => DropdownMenuItem(value: d, child: Text('$d'))).toList(),
-                          onChanged: (val) {
-                            if (val != null) setStateDialog(() => selectedDay = val);
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        flex: 2,
-                        child: DropdownButton<int>(
-                          value: selectedMonth,
-                          isExpanded: true,
-                          items: List.generate(12, (i) => i + 1).map((m) => DropdownMenuItem(value: m, child: Text(HijriDateHelper.getHijriMonthName(m, lang)))).toList(),
-                          onChanged: (val) {
-                            if (val != null) setStateDialog(() => selectedMonth = val);
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (currentMonth != null) ...[
-                    const SizedBox(height: 16),
-                    TextButton.icon(
-                      onPressed: () async {
-                        await settingsBox.delete('zakat_hijri_month');
-                        await settingsBox.delete('zakat_hijri_day');
-                        await NotificationService().cancelAllReminders();
-                        setState(() {});
-                        if (context.mounted) Navigator.pop(context);
-                      },
-                      icon: const Icon(Icons.delete_outline, color: Colors.red, size: 18),
-                      label: Text(isTr ? 'Tarihi Temizle' : 'Clear Date', style: const TextStyle(color: Colors.red)),
-                    )
-                  ]
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(isTr ? 'İptal' : 'Cancel', style: const TextStyle(color: Colors.grey)),
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFF3A712),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  onPressed: () async {
-                    await settingsBox.put('zakat_hijri_month', selectedMonth);
-                    await settingsBox.put('zakat_hijri_day', selectedDay);
-                    final notifEnabled = settingsBox.get('notifications_enabled', defaultValue: false) as bool;
-                    if (notifEnabled) {
-                      final days = HijriDateHelper.getDaysUntilNextZakat(selectedMonth, selectedDay) ?? 0;
-                      await NotificationService().scheduleZakatReminders(
-                        daysUntilAnniversary: days,
-                        isTr: isTr,
-                      );
-                    }
-                    setState(() {});
-                    if (context.mounted) Navigator.pop(context);
-                  },
-                  child: Text(isTr ? 'Kaydet' : 'Save'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+      settingsBox: settingsBox,
+      language: lang,
+      currentMonth: currentMonth,
+      currentDay: currentDay,
     );
+    if (changed == true && mounted) {
+      setState(() {});
+    }
   }
 }

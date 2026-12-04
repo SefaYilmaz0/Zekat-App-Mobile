@@ -18,6 +18,7 @@ import '../../../core/constants/currency_constants.dart';
 import '../../exchange_rates/presentation/exchange_rate_provider.dart';
 import '../../../core/presentation/widgets/app_card.dart';
 import '../../../core/presentation/widgets/app_asset_tile.dart';
+import '../../../core/presentation/widgets/havl_date_dialog.dart';
 
 class GridPatternPainter extends CustomPainter {
   @override
@@ -274,56 +275,140 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
                   builder: (context, box, child) {
                     final hMonth = box.get('zakat_hijri_month') as int?;
                     final hDay = box.get('zakat_hijri_day') as int?;
-                    if (hMonth == null || hDay == null) return const SizedBox.shrink();
+
+                    if (hMonth == null || hDay == null) {
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 24),
+                        decoration: BoxDecoration(
+                          color: appState.isDark ? AppTheme.surfaceDark : AppTheme.surfaceLight,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: AppColors.primary.withValues(alpha: appState.isDark ? 0.35 : 0.25),
+                          ),
+                          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 10, offset: const Offset(0, 4))],
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () => HavlDateDialog.show(
+                              context: context,
+                              settingsBox: box,
+                              language: appState.language,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 40,
+                                    height: 40,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: const Icon(Icons.calendar_month_rounded, color: AppColors.primary, size: 22),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          isTr ? 'Zekat tarihinizi belirleyin' : 'Set your zakat date',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 14,
+                                            color: Theme.of(context).textTheme.bodyLarge?.color,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          isTr ? 'Hicri yıl dönümünüzü (havl) takip edin' : 'Track your Hijri zakat anniversary (hawl)',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: appState.isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  const Icon(Icons.chevron_right_rounded, color: AppColors.primary),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }
 
                     final daysLeft = HijriDateHelper.getDaysUntilNextZakat(hMonth, hDay) ?? 0;
-                    final totalDays = 354; // Hicri yıl ortalama
+                    const totalDays = 354; // Hicri yıl ortalama
                     final progress = (1 - (daysLeft / totalDays)).clamp(0.0, 1.0);
                     final monthName = HijriDateHelper.getHijriMonthName(hMonth, appState.language);
                     final isUrgent = daysLeft <= 30;
+                    final timeLeftText = daysLeft == 0
+                        ? (isTr ? 'Bugün' : 'Today')
+                        : (isTr ? '$daysLeft Gün' : '$daysLeft Days');
 
                     return Container(
                       margin: const EdgeInsets.only(bottom: 24),
-                      padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         color: appState.isDark ? AppTheme.surfaceDark : AppTheme.surfaceLight,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: isUrgent ? Colors.red.withValues(alpha: 0.3) : (appState.isDark ? Colors.white10 : Colors.transparent)),
                         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 10, offset: const Offset(0, 4))],
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(Icons.event_available_rounded, color: isUrgent ? Colors.red : const Color(0xFFF3A712), size: 18),
-                                  const SizedBox(width: 8),
-                                  Text(isTr ? 'Zekat Yıl Dönümü' : 'Zakat Anniversary', style: TextStyle(color: Colors.grey.shade600, fontSize: 12, fontWeight: FontWeight.bold)),
-                                ],
-                              ),
-                              Text('$hDay $monthName', style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).textTheme.bodyLarge?.color)),
-                            ],
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () => HavlDateDialog.show(
+                            context: context,
+                            settingsBox: box,
+                            language: appState.language,
+                            currentMonth: hMonth,
+                            currentDay: hDay,
                           ),
-                          const SizedBox(height: 12),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(isTr ? 'Kalan Süre:' : 'Time Left:', style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
-                              Text(isTr ? '$daysLeft Gün' : '$daysLeft Days', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: isUrgent ? Colors.red : Theme.of(context).textTheme.bodyLarge?.color)),
-                            ],
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Icon(Icons.event_available_rounded, color: isUrgent ? Colors.red : const Color(0xFFF3A712), size: 18),
+                                        const SizedBox(width: 8),
+                                        Text(isTr ? 'Zekat Yıl Dönümü' : 'Zakat Anniversary', style: TextStyle(color: Colors.grey.shade600, fontSize: 12, fontWeight: FontWeight.bold)),
+                                      ],
+                                    ),
+                                    Text('$hDay $monthName', style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).textTheme.bodyLarge?.color)),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(isTr ? 'Kalan Süre:' : 'Time Left:', style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
+                                    Text(timeLeftText, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: isUrgent ? Colors.red : Theme.of(context).textTheme.bodyLarge?.color)),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                LinearProgressIndicator(
+                                  value: progress,
+                                  minHeight: 6,
+                                  backgroundColor: Colors.grey.shade200,
+                                  valueColor: AlwaysStoppedAnimation<Color>(isUrgent ? Colors.red : const Color(0xFFF3A712)),
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                              ],
+                            ),
                           ),
-                          const SizedBox(height: 8),
-                          LinearProgressIndicator(
-                            value: progress,
-                            minHeight: 6,
-                            backgroundColor: Colors.grey.shade200,
-                            valueColor: AlwaysStoppedAnimation<Color>(isUrgent ? Colors.red : const Color(0xFFF3A712)),
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                        ],
+                        ),
                       ),
                     );
                   },
