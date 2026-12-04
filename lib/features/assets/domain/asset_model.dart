@@ -18,6 +18,8 @@ enum AssetCategory {
   debt,
   @HiveField(6)
   silver,
+  @HiveField(7)
+  trade,
 }
 
 @HiveType(typeId: 1)

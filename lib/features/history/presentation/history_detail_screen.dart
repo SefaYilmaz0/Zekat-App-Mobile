@@ -45,6 +45,8 @@ class HistoryDetailScreen extends ConsumerWidget {
         return Icons.pets_rounded;
       case AssetCategory.agriculture:
         return Icons.grass_rounded;
+      case AssetCategory.trade:
+        return Icons.storefront_rounded;
     }
   }
 
@@ -64,6 +66,8 @@ class HistoryDetailScreen extends ConsumerWidget {
         return Colors.brown;
       case AssetCategory.agriculture:
         return Colors.green;
+      case AssetCategory.trade:
+        return const Color(0xFF6366F1);
     }
   }
 
@@ -84,6 +88,7 @@ class HistoryDetailScreen extends ConsumerWidget {
       case AssetCategory.cash:
       case AssetCategory.receivable:
       case AssetCategory.debt:
+      case AssetCategory.trade:
         final currency = details['currency']?.toString().toUpperCase() ?? 'TRY';
         final orig = details['originalAmount']?.toString() ?? '${asset.value}';
         return '$orig $currency';

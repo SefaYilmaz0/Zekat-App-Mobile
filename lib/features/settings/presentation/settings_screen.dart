@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../../core/domain/enums.dart';
 import '../../../core/domain/app_state.dart';
 import '../../../core/providers/app_state_provider.dart';
+import '../../../core/services/backup_service.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/hijri_date_helper.dart';
 import '../../../core/utils/rate_freshness.dart';
@@ -586,7 +589,58 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
 
-          // 5. Bilgi ve Destek
+          // 5. Yedekleme ve Veri
+          _buildSectionHeader(isTr ? 'YEDEKLEME VE VERİ' : 'BACKUP & DATA'),
+          _buildCard(
+            isDark: isDark,
+            children: [
+              ListTile(
+                leading: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.upload_file_rounded, color: AppColors.primary, size: 20),
+                ),
+                title: Text(
+                  isTr ? 'Verileri Dışa Aktar' : 'Export Data',
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                subtitle: Text(
+                  isTr ? 'Varlık, geçmiş ve ayarları JSON olarak yedekle' : 'Back up assets, history, and settings as JSON',
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                ),
+                trailing: Icon(Icons.chevron_right_rounded, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                onTap: () => _showExportDialog(context, isTr),
+              ),
+              const Divider(height: 1, indent: 64),
+              ListTile(
+                leading: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.download_rounded, color: AppColors.primary, size: 20),
+                ),
+                title: Text(
+                  isTr ? 'Verileri İçe Aktar' : 'Import Data',
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                subtitle: Text(
+                  isTr ? 'JSON yedeğinden verileri geri yükle' : 'Restore data from a JSON backup',
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                ),
+                trailing: Icon(Icons.chevron_right_rounded, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                onTap: () => _showImportDialog(context, isTr),
+              ),
+            ],
+          ),
+
+          // 6. Bilgi ve Destek
           _buildSectionHeader(isTr ? 'UYGULAMA BİLGİLERİ VE DESTEK' : 'APP INFO & SUPPORT'),
           _buildCard(
             isDark: isDark,
@@ -675,11 +729,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 Text(
                   'ZekatApp v$_version',
                   style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey.shade600, fontSize: 12, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  isTr ? 'Diyanet Fıkıh Standartları ile Uyumlu' : 'Aligned with Fiqh Standards',
-                  style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey.shade600, fontSize: 12),
                 ),
               ],
             ),
@@ -829,6 +878,288 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (changed == true && mounted) {
       setState(() {});
+    }
+  }
+
+  Future<void> _showExportDialog(BuildContext context, bool isTr) async {
+    final jsonText = BackupService.exportCurrentDataToJson();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (!context.mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) {
+        return AlertDialog(
+          backgroundColor: Theme.of(dialogCtx).colorScheme.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Text(
+            isTr ? 'Verileri Dışa Aktar' : 'Export Data',
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          content: Text(
+            isTr
+                ? 'Tüm varlıklarınız, ödeme geçmişiniz ve ayarlarınız JSON yedeği olarak hazırlandı. Dosya olarak paylaşabilir veya metni kopyalayabilirsiniz.'
+                : 'Your assets, payment history, and settings are ready as a JSON backup. You can share it as a file or copy the text.',
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.45,
+              color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: Text(
+                isTr ? 'Kapat' : 'Close',
+                style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: jsonText));
+                if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(isTr ? 'Yedek JSON panoya kopyalandı.' : 'Backup JSON copied to clipboard.'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              },
+              icon: const Icon(Icons.copy_rounded, size: 18, color: AppColors.primary),
+              label: Text(
+                isTr ? 'Panoya Kopyala' : 'Copy JSON',
+                style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
+              ),
+            ),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: () async {
+                try {
+                  final file = await BackupService.writeBackupFile(jsonText);
+                  if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+                  await SharePlus.instance.share(
+                    ShareParams(
+                      files: [XFile(file.path)],
+                      subject: isTr ? 'ZekatApp Yedek' : 'ZakatApp Backup',
+                    ),
+                  );
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(isTr ? 'Dosya paylaşılamadı: $e' : 'Could not share file: $e'),
+                        backgroundColor: Colors.red,
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  }
+                }
+              },
+              icon: const Icon(Icons.share_rounded, size: 18),
+              label: Text(
+                isTr ? 'Dosya Paylaş' : 'Share File',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _showImportDialog(BuildContext context, bool isTr) async {
+    final controller = TextEditingController();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    String? errorText;
+
+    final payload = await showDialog<BackupPayload>(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (dialogCtx, setStateDialog) {
+            return AlertDialog(
+              backgroundColor: Theme.of(dialogCtx).colorScheme.surface,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              title: Text(
+                isTr ? 'Verileri İçe Aktar' : 'Import Data',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              content: SizedBox(
+                width: double.maxFinite,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isTr
+                            ? 'Daha önce dışa aktardığınız JSON yedek metnini aşağıya yapıştırın.'
+                            : 'Paste your previously exported JSON backup text below.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () async {
+                            final data = await Clipboard.getData(Clipboard.kTextPlain);
+                            if (data?.text != null) {
+                              setStateDialog(() {
+                                controller.text = data!.text!;
+                                errorText = null;
+                              });
+                            }
+                          },
+                          icon: const Icon(Icons.paste_rounded, size: 16, color: AppColors.primary),
+                          label: Text(
+                            isTr ? 'Panodan Yapıştır' : 'Paste from Clipboard',
+                            style: const TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ),
+                      TextField(
+                        controller: controller,
+                        maxLines: 6,
+                        style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+                        decoration: InputDecoration(
+                          hintText: '{"version": 1, ...}',
+                          hintStyle: TextStyle(
+                            fontSize: 12,
+                            color: isDark ? Colors.grey.shade500 : Colors.grey.shade600,
+                          ),
+                          filled: true,
+                          fillColor: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.grey.shade50,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        onChanged: (_) {
+                          if (errorText != null) {
+                            setStateDialog(() => errorText = null);
+                          }
+                        },
+                      ),
+                      if (errorText != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          errorText!,
+                          style: const TextStyle(color: AppColors.debtRed, fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogCtx),
+                  child: Text(
+                    isTr ? 'İptal' : 'Cancel',
+                    style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                  ),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () {
+                    try {
+                      final parsed = BackupService.decodeFromJson(controller.text);
+                      Navigator.pop(dialogCtx, parsed);
+                    } on FormatException catch (e) {
+                      setStateDialog(() {
+                        errorText = isTr
+                            ? 'Geçersiz yedek verisi: ${e.message}'
+                            : 'Invalid backup data: ${e.message}';
+                      });
+                    }
+                  },
+                  child: Text(
+                    isTr ? 'Devam Et' : 'Continue',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    controller.dispose();
+
+    if (payload == null || !context.mounted) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (confirmCtx) {
+        return AlertDialog(
+          backgroundColor: Theme.of(confirmCtx).colorScheme.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Text(
+            isTr ? 'Mevcut Verilerin Üzerine Yazılsın mı?' : 'Overwrite Current Data?',
+            style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.debtRed),
+          ),
+          content: Text(
+            isTr
+                ? 'Bu işlem mevcut tüm varlıklarınızı, geçmiş kayıtlarınızı ve ayarlarınızı silip yedekteki verilerle (${payload.assets.length} varlık, ${payload.history.length} geçmiş kaydı) değiştirecektir.\n\nDevam etmek istiyor musunuz?'
+                : 'This will replace all your current assets, history records, and settings with the backup (${payload.assets.length} assets, ${payload.history.length} history records).\n\nDo you want to continue?',
+            style: const TextStyle(fontSize: 13, height: 1.45),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(confirmCtx, false),
+              child: Text(
+                isTr ? 'İptal' : 'Cancel',
+                style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.debtRed,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: () => Navigator.pop(confirmCtx, true),
+              child: Text(
+                isTr ? 'Evet, Geri Yükle' : 'Yes, Restore',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    await BackupService.restoreToHive(
+      payload: payload,
+      appStateNotifier: ref.read(appStateProvider.notifier),
+    );
+    ref.invalidate(assetsProvider);
+    ref.invalidate(calculatorProvider);
+    if (mounted) {
+      setState(() {});
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isTr ? 'Veriler yedekten başarıyla geri yüklendi.' : 'Data restored from backup successfully.',
+          ),
+          backgroundColor: AppColors.green,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 }

@@ -42,6 +42,8 @@ class AppAssetTile extends StatelessWidget {
         return Icons.pets_rounded;
       case AssetCategory.agriculture:
         return Icons.grass_rounded;
+      case AssetCategory.trade:
+        return Icons.storefront_rounded;
     }
   }
 

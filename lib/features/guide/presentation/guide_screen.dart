@@ -72,6 +72,30 @@ class _GuideScreenState extends ConsumerState<GuideScreen> {
                     );
                   }
                 }),
+                const SizedBox(height: 12),
+                const Divider(),
+                const SizedBox(height: 8),
+                Text(
+                  isTr ? 'Kaynaklar' : 'Sources',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: Theme.of(context).primaryColor,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  isTr
+                      ? 'Doğrulanmış fıkıh ve kurum kaynak bağlantıları eklenecektir. Özel durumlar için yetkili dinî mercilere danışmanız önerilir.'
+                      : 'Verified fiqh and institutional reference links will be added. Please consult qualified religious authorities for specific cases.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? Colors.grey.shade400
+                        : Colors.grey.shade600,
+                    height: 1.4,
+                  ),
+                ),
               ],
             ),
           ),
@@ -104,8 +128,8 @@ class _GuideScreenState extends ConsumerState<GuideScreen> {
               ? 'Zenginlik ölçüsü ve zekatın farz olması için gereken asgari tutar hakkında temel bilgiler.'
               : 'Basic information about the measure of wealth and the minimum amount required for zakat to be obligatory.',
             content: isTr
-              ? "### Nisab Nedir?\n\nNisab, zekatın farz olması için bir Müslümanın sahip olması gereken asgari zenginlik ölçüsüdür. Temel ihtiyaçlar ve borçlar düşüldükten sonra eldeki varlıkların bu sınıra ulaşması gerekir.\n\n### Nisab Miktarı Ne Kadardır?\n\nHz. Peygamber (s.a.s.) döneminde nisab miktarları şu şekilde belirlenmiştir:\n\n* Altın: 80.18 gram\n* Hayvanlar: 40 koyun/keçi, 30 sığır, 5 deve\n* Tarım Ürünleri: 650 kg\n\n### Yıllanma (Havl-i Havelin)\n\nNisab miktarına ulaşan malın üzerinden bir kameri yıl (354 gün) geçmesi gerekir. Yıl başında ve yıl sonunda nisab miktarı korunuyorsa zekat farz olur."
-              : "### What is Nisab?\n\nNisab is the minimum amount of wealth that a Muslim must possess before they become eligible to pay Zakat. This is calculated after deducting basic needs and debts.\n\n### What is the Nisab Amount?\n\nDuring the time of the Prophet, Nisab was set at:\n\n* Gold: 80.18 grams\n* Animals: 40 sheep/goats, 30 cattle, 5 camels\n* Agriculture: 650 kg\n\n### One Year Rule (Hawl)\n\nYou must hold the Nisab amount of wealth for one full lunar year (354 days) before Zakat becomes due.",
+              ? "### Nisab Nedir?\n\nNisab, zekatın farz olması için bir Müslümanın sahip olması gereken asgari zenginlik ölçüsüdür. Temel ihtiyaçlar ve borçlar düşüldükten sonra eldeki varlıkların bu sınıra ulaşması gerekir.\n\n### Nisab Miktarı Ne Kadardır?\n\nHz. Peygamber (s.a.s.) döneminde nisab miktarları şu şekilde belirlenmiştir:\n\n* Altın: 80.18 gram\n* Hayvanlar: 40 koyun/keçi, 30 sığır, 5 deve\n* Tarım Ürünleri: 653 kg (5 vesk; Hanefi'de nisap aranmaz)\n\n### Yıllanma (Havl-i Havelin)\n\nNisab miktarına ulaşan malın üzerinden bir kameri yıl (354 gün) geçmesi gerekir. Yıl başında ve yıl sonunda nisab miktarı korunuyorsa zekat farz olur."
+              : "### What is Nisab?\n\nNisab is the minimum amount of wealth that a Muslim must possess before they become eligible to pay Zakat. This is calculated after deducting basic needs and debts.\n\n### What is the Nisab Amount?\n\nDuring the time of the Prophet, Nisab was set at:\n\n* Gold: 80.18 grams\n* Animals: 40 sheep/goats, 30 cattle, 5 camels\n* Agriculture: 653 kg (5 wasq; no nisab in Hanafi school)\n\n### One Year Rule (Hawl)\n\nYou must hold the Nisab amount of wealth for one full lunar year (354 days) before Zakat becomes due.",
             isTr: isTr,
           ),
           const SizedBox(height: 16),
@@ -183,7 +207,14 @@ class _GuideScreenState extends ConsumerState<GuideScreen> {
               ],
             ),
             const SizedBox(height: 16),
-            Text(description, style: TextStyle(color: Colors.grey.shade600, height: 1.5, fontSize: 13)),
+            Text(
+              description,
+              style: TextStyle(
+                color: appState.isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                height: 1.5,
+                fontSize: 13,
+              ),
+            ),
             const SizedBox(height: 16),
             Row(
               children: [

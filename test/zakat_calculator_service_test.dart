@@ -696,5 +696,49 @@ void main() {
       expect(malikiResult.deductedDebts, equals(100000.0));
       expect(malikiResult.exemptJewelry, equals(jewelryVal));
     });
+
+    test('19. Ticari Mal & Yatırım (AssetCategory.trade): nisap üstünde %2.5 zekat hesaplanmalıdır', () {
+      final appState = createAppState(sect: Sect.hanefi, nisabType: NisabType.gold);
+      // Altın nisap eşiği = 80.18 * 6848 = 549.072,64 TL
+      // 1) 400.000 TL stok + 5.000 USD hisse (5.000 * 48.5 = 242.500 TL) = 642.500 TL
+      final assets = [
+        AssetModel(
+          id: 't1',
+          name: 'Mağaza Stoku',
+          category: AssetCategory.trade,
+          value: 400000.0,
+          details: {
+            'currency': 'TRY',
+            'originalAmount': '400000',
+            'isShortTerm': true,
+          },
+        ),
+        AssetModel(
+          id: 't2',
+          name: 'Yabancı Hisse Fonu',
+          category: AssetCategory.trade,
+          value: 1000.0, // Eski statik değer; dinamik kur kullanılmalı
+          details: {
+            'currency': 'USD',
+            'originalAmount': '5000',
+            'isShortTerm': true,
+          },
+        ),
+      ];
+
+      final result = service.calculate(
+        appState: appState,
+        assets: assets,
+        goldRate: testGoldRate,
+        silverRate: testSilverRate,
+        exchangeRates: testRates,
+      );
+
+      final expectedTotal = 400000.0 + (5000.0 * 48.5);
+      expect(result.zakatableAssets, equals(expectedTotal));
+      expect(result.isNisabReached, isTrue);
+      expect(result.wealthZakat, closeTo(expectedTotal * 0.025, 0.01));
+      expect(result.zakatToPay, closeTo(expectedTotal * 0.025, 0.01));
+    });
   });
 }

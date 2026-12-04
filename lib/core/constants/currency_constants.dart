@@ -172,6 +172,7 @@ class CurrencyConstants {
       case AssetCategory.cash:
       case AssetCategory.receivable:
       case AssetCategory.debt:
+      case AssetCategory.trade:
         final currencyCode = details['currency']?.toString() ?? 'TRY';
         final originalAmount = double.tryParse(details['originalAmount']?.toString() ?? '') ?? 0.0;
         if (originalAmount > 0) {

@@ -26,6 +26,7 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
   final _formKey = GlobalKey<FormState>();
   String _currency = 'TRY';
   final _cashAmountController = TextEditingController();
+  final _tradeNameController = TextEditingController();
   bool _isShortTerm = true;
 
   @override
@@ -33,6 +34,9 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
     super.initState();
     if (widget.existingAsset != null) {
       final isTr = ref.read(appStateProvider).language == Language.tr;
+      if (widget.category == AssetCategory.trade) {
+        _tradeNameController.text = widget.existingAsset!.name;
+      }
       _currency = widget.existingAsset!.details?['currency'] ?? 'TRY';
       final rawAmount = widget.existingAsset!.details?['originalAmount']?.toString() ?? '';
       final parsedAmount = double.tryParse(rawAmount);
@@ -46,6 +50,7 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
   @override
   void dispose() {
     _cashAmountController.dispose();
+    _tradeNameController.dispose();
     super.dispose();
   }
 
@@ -66,12 +71,14 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
     String getTitle() {
       if (widget.category == AssetCategory.debt) return isTr ? 'Borç Ekle' : 'Add Debt';
       if (widget.category == AssetCategory.receivable) return isTr ? 'Alacak Ekle' : 'Add Receivable';
+      if (widget.category == AssetCategory.trade) return isTr ? 'Ticari Mal & Yatırım' : 'Trade & Investment';
       return isTr ? 'Nakit Ekle' : 'Add Cash';
     }
 
     String getLabelText() {
       if (widget.category == AssetCategory.debt) return isTr ? 'Borç Miktarı' : 'Debt Amount';
       if (widget.category == AssetCategory.receivable) return isTr ? 'Alacak Miktarı' : 'Receivable Amount';
+      if (widget.category == AssetCategory.trade) return isTr ? 'Toplam Değer' : 'Total Value';
       return isTr ? 'Nakit Miktarı' : 'Cash Amount';
     }
 
@@ -90,10 +97,43 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
                 onPressed: widget.onBack,
               ),
               const SizedBox(width: 8),
-              Text(getTitle(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(getTitle(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                    if (widget.category == AssetCategory.trade) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        isTr ? 'Stok, hisse, fon, kripto, altın hesabı' : 'Inventory, stocks, funds, crypto, gold account',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: appState.isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 16),
+          if (widget.category == AssetCategory.trade) ...[
+            TextFormField(
+              controller: _tradeNameController,
+              decoration: AppFormControls.inputDecoration(
+                context: context,
+                labelText: isTr ? 'Varlık Adı (Örn: Stok, Hisse, Fon)' : 'Asset Name (e.g. Inventory, Stocks)',
+              ),
+              validator: (val) {
+                if (val == null || val.trim().isEmpty) {
+                  return isTr ? 'Lütfen bir varlık adı girin' : 'Please enter an asset name';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+          ],
           Text(isTr ? 'PARA BİRİMİ' : 'CURRENCY', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
           const SizedBox(height: 8),
           AppPillGroup<String>(
@@ -183,9 +223,13 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
                           : (isTr ? 'Uzun Vadeli Borç' : 'Long-Term Debt');
                     }
 
+                    final assetName = widget.category == AssetCategory.trade
+                        ? _tradeNameController.text.trim()
+                        : '$_currency $categoryName';
+
                     final asset = AssetModel(
                       id: widget.existingAsset?.id ?? const Uuid().v4(),
-                      name: '$_currency $categoryName',
+                      name: assetName,
                       category: widget.category,
                       value: totalValueTRY,
                       details: {

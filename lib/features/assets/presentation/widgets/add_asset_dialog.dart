@@ -58,6 +58,14 @@ class _AddAssetDialogState extends ConsumerState<AddAssetDialog> {
         bgColor: const Color(0xFFD1FAE5),
       ),
       (
+        cat: AssetCategory.trade,
+        title: isTr ? 'Ticari Mal & Yatırım' : 'Trade & Investment',
+        subtitle: isTr ? 'Stok, hisse, fon, kripto, altın hesabı' : 'Inventory, stocks, funds, crypto, gold account',
+        icon: Icons.storefront_rounded,
+        iconColor: const Color(0xFF6366F1),
+        bgColor: const Color(0xFFE0E7FF),
+      ),
+      (
         cat: AssetCategory.silver,
         title: isTr ? 'Gümüş' : 'Silver',
         subtitle: isTr ? 'Külçe, gümüş para ve ziynetler' : 'Silver bullion, coins & items',
@@ -218,6 +226,7 @@ class _AddAssetDialogState extends ConsumerState<AddAssetDialog> {
       case AssetCategory.cash:
       case AssetCategory.receivable:
       case AssetCategory.debt:
+      case AssetCategory.trade:
         return CashAssetForm(
           category: _selectedCategory,
           existingAsset: widget.existingAsset,

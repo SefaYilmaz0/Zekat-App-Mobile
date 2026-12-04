@@ -280,7 +280,7 @@ class PdfReportService {
                         ),
                         pw.Padding(
                           padding: const pw.EdgeInsets.all(6),
-                          child: pw.Text(asset.category.name.toUpperCase(),
+                          child: pw.Text(_categoryLabel(asset.category, isTr),
                               style: const pw.TextStyle(
                                   fontSize: 9, color: PdfColors.grey700)),
                         ),
@@ -427,5 +427,26 @@ class PdfReportService {
         ),
       ],
     );
+  }
+
+  static String _categoryLabel(AssetCategory category, bool isTr) {
+    switch (category) {
+      case AssetCategory.gold:
+        return isTr ? 'ALTIN' : 'GOLD';
+      case AssetCategory.cash:
+        return isTr ? 'NAKİT' : 'CASH';
+      case AssetCategory.silver:
+        return isTr ? 'GÜMÜŞ' : 'SILVER';
+      case AssetCategory.receivable:
+        return isTr ? 'ALACAK' : 'RECEIVABLE';
+      case AssetCategory.debt:
+        return isTr ? 'BORÇ' : 'DEBT';
+      case AssetCategory.livestock:
+        return isTr ? 'HAYVANCILIK' : 'LIVESTOCK';
+      case AssetCategory.agriculture:
+        return isTr ? 'TARIM' : 'AGRICULTURE';
+      case AssetCategory.trade:
+        return isTr ? 'TİCARİ MAL & YATIRIM' : 'TRADE & INVESTMENT';
+    }
   }
 }
