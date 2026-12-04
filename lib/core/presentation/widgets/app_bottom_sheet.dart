@@ -97,7 +97,7 @@ class AppBottomSheet extends StatelessWidget {
                       ),
                       IconButton(
                         icon: const Icon(Icons.close_rounded, size: 20),
-                        color: Colors.grey.shade500,
+                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
                         onPressed: onClose ?? () => Navigator.of(context).pop(),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 36, minHeight: 36),

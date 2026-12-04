@@ -33,13 +33,14 @@ class HistoryModelAdapter extends TypeAdapter<HistoryModel> {
       netZakatableAmount: fields[13] as double?,
       nisabThreshold: fields[14] as double?,
       paymentMethod: fields[15] as String?,
+      periodKey: fields[16] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, HistoryModel obj) {
     writer
-      ..writeByte(16)
+      ..writeByte(17)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -71,7 +72,9 @@ class HistoryModelAdapter extends TypeAdapter<HistoryModel> {
       ..writeByte(14)
       ..write(obj.nisabThreshold)
       ..writeByte(15)
-      ..write(obj.paymentMethod);
+      ..write(obj.paymentMethod)
+      ..writeByte(16)
+      ..write(obj.periodKey);
   }
 
   @override

@@ -2,14 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive/hive.dart';
 import 'package:intl/intl.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../../../core/constants/currency_constants.dart';
 import '../../../../core/domain/app_state.dart';
 import '../../../../core/domain/enums.dart';
+import '../../../../core/presentation/widgets/app_form_controls.dart';
 import '../../../../core/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/hijri_date_helper.dart';
+import '../../../../core/utils/number_parser.dart';
+import '../../../../core/utils/zakat_period.dart';
 import '../../../assets/domain/asset_model.dart';
 import '../../../calculator/domain/calculation_result.dart';
 import '../../../calculator/presentation/calculator_provider.dart';
@@ -18,19 +20,20 @@ import '../../domain/history_model.dart';
 
 enum ZakatPaymentMethod {
   cashDeduction,
-  addedDebt,
   recordOnly,
 }
 
 class ZakatPaymentDialog extends ConsumerStatefulWidget {
-  final double zakatAmount;
+  final double remainingAmount;
+  final String periodKey;
   final CalculationResult calculationResult;
   final AppState appState;
   final List<ExchangeRateModel> exchangeRates;
 
   const ZakatPaymentDialog({
     super.key,
-    required this.zakatAmount,
+    required this.remainingAmount,
+    required this.periodKey,
     required this.calculationResult,
     required this.appState,
     required this.exchangeRates,
@@ -38,7 +41,8 @@ class ZakatPaymentDialog extends ConsumerStatefulWidget {
 
   static Future<bool?> show({
     required BuildContext context,
-    required double zakatAmount,
+    required double remainingAmount,
+    required String periodKey,
     required CalculationResult calculationResult,
     required AppState appState,
     required List<ExchangeRateModel> exchangeRates,
@@ -48,7 +52,8 @@ class ZakatPaymentDialog extends ConsumerStatefulWidget {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => ZakatPaymentDialog(
-        zakatAmount: zakatAmount,
+        remainingAmount: remainingAmount,
+        periodKey: periodKey,
         calculationResult: calculationResult,
         appState: appState,
         exchangeRates: exchangeRates,
@@ -61,6 +66,8 @@ class ZakatPaymentDialog extends ConsumerStatefulWidget {
 }
 
 class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _amountController;
   late ZakatPaymentMethod _selectedMethod;
   String? _selectedCashAssetId;
   bool _isProcessing = false;
@@ -68,13 +75,27 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
   @override
   void initState() {
     super.initState();
+    final isTr = widget.appState.language == Language.tr;
+    _amountController = TextEditingController(
+      text: formatForInput(
+        widget.remainingAmount,
+        isTurkish: isTr,
+        groupThousands: true,
+      ),
+    );
     final cashAssets = _getCashAssets();
     if (cashAssets.isNotEmpty) {
       _selectedMethod = ZakatPaymentMethod.cashDeduction;
       _selectedCashAssetId = cashAssets.first.id;
     } else {
-      _selectedMethod = ZakatPaymentMethod.addedDebt;
+      _selectedMethod = ZakatPaymentMethod.recordOnly;
     }
+  }
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    super.dispose();
   }
 
   List<AssetModel> _getCashAssets() {
@@ -82,19 +103,20 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
     return box.values.where((a) => a.category == AssetCategory.cash).toList();
   }
 
-  double _calculateAmountInAssetCurrency(AssetModel asset, double zakatInAppCurrency) {
+  double _activeInputAmount() {
+    final isTr = widget.appState.language == Language.tr;
+    final parsed = parseLocalizedNumber(_amountController.text, isTurkish: isTr);
+    return (parsed != null && parsed > 0) ? parsed : 0.0;
+  }
+
+  double _calculateAmountInAssetCurrency(AssetModel asset, double amountInAppCurrency) {
     final assetCurrency = asset.details?['currency']?.toString().toUpperCase() ?? 'TRY';
-    final appCurrencyStr = widget.appState.currency.name.toUpperCase().replaceAll('CURRENCY', '');
-
-    if (assetCurrency == appCurrencyStr) {
-      return zakatInAppCurrency;
-    }
-
-    // Convert zakat (app currency) -> TRY -> asset currency
-    final toTryRate = CurrencyConstants.getCurrencyToTryRate(appCurrencyStr, widget.exchangeRates);
-    final zakatInTry = zakatInAppCurrency * toTryRate;
-    final assetToTryRate = CurrencyConstants.getCurrencyToTryRate(assetCurrency, widget.exchangeRates);
-    return zakatInTry / (assetToTryRate > 0 ? assetToTryRate : 1.0);
+    return convertCurrencyAmount(
+      amount: amountInAppCurrency,
+      fromCurrencyCode: appCurrencyCode(widget.appState.currency),
+      toCurrencyCode: assetCurrency,
+      exchangeRates: widget.exchangeRates,
+    );
   }
 
   String _getCurrencySymbol(String currencyCode) {
@@ -110,10 +132,18 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
   }
 
   Future<void> _processPayment() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final isTr = widget.appState.language == Language.tr;
+    final parsed = parseLocalizedNumber(_amountController.text, isTurkish: isTr);
+    if (parsed == null || parsed <= 0 || parsed > widget.remainingAmount + 1e-6) {
+      return;
+    }
+    final paymentAmount =
+        parsed > widget.remainingAmount ? widget.remainingAmount : parsed;
+
     setState(() => _isProcessing = true);
 
     try {
-      final isTr = widget.appState.language == Language.tr;
       final assetsBox = Hive.box<AssetModel>('assets');
       final allCurrentAssets = assetsBox.values.toList();
       final calc = widget.calculationResult;
@@ -163,7 +193,7 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
         paymentMethodTag = 'cash_deduction';
         final targetAsset = assetsBox.get(_selectedCashAssetId);
         if (targetAsset != null) {
-          final deductAmount = _calculateAmountInAssetCurrency(targetAsset, widget.zakatAmount);
+          final deductAmount = _calculateAmountInAssetCurrency(targetAsset, paymentAmount);
           final currentVal = double.tryParse(targetAsset.details?['originalAmount']?.toString() ?? '') ?? targetAsset.value;
           final updatedVal = (currentVal - deductAmount).clamp(0.0, double.infinity);
 
@@ -173,31 +203,6 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
           targetAsset.details = updatedDetails;
           await targetAsset.save();
         }
-      } else if (_selectedMethod == ZakatPaymentMethod.addedDebt) {
-        paymentMethodTag = 'added_debt';
-        final now = DateTime.now();
-        final periodStr = DateFormat('MM/yyyy').format(now);
-        final debtName = isTr ? 'Zekat Ödemesi ($periodStr)' : 'Zakat Payment ($periodStr)';
-        final appCurrencyCode = widget.appState.currency.name.toUpperCase().replaceAll('CURRENCY', '');
-
-        // Convert zakat amount to TRY for debt storage value
-        final toTryRate = CurrencyConstants.getCurrencyToTryRate(appCurrencyCode, widget.exchangeRates);
-        final debtValTRY = widget.zakatAmount * toTryRate;
-
-        final zakatDebt = AssetModel(
-          id: const Uuid().v4(),
-          name: debtName,
-          category: AssetCategory.debt,
-          value: debtValTRY,
-          description: isTr ? 'Ödenen zekat yükümlülüğü' : 'Zakat payment liability',
-          details: {
-            'currency': appCurrencyCode,
-            'originalAmount': widget.zakatAmount,
-            'isShortTerm': true,
-            'isZakatPayment': true,
-          },
-        );
-        await assetsBox.put(zakatDebt.id, zakatDebt);
       } else {
         paymentMethodTag = 'record_only';
       }
@@ -211,8 +216,8 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
         id: today.millisecondsSinceEpoch,
         period: periodName,
         gregorian: gregorian,
-        amount: widget.zakatAmount,
-        currency: widget.appState.currency.name.toUpperCase().replaceAll('CURRENCY', ''),
+        amount: paymentAmount,
+        currency: appCurrencyCode(widget.appState.currency),
         status: 'paid',
         assetCount: snapshotAssets.length,
         date: today.toIso8601String(),
@@ -224,6 +229,7 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
         netZakatableAmount: calc.netZakatableAmount,
         nisabThreshold: calc.nisabThreshold,
         paymentMethod: paymentMethodTag,
+        periodKey: widget.periodKey,
       );
 
       final historyBox = Hive.box<HistoryModel>('history');
@@ -268,213 +274,223 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Drag handle
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 20),
-                decoration: BoxDecoration(
-                  color: Colors.grey.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-
-            // Title
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Drag handle
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 20),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF3A712).withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.payments_rounded, color: Color(0xFFF3A712), size: 24),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        isTr ? 'Zekat Ödemesini Onayla' : 'Confirm Zakat Payment',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 18,
-                          color: Theme.of(context).textTheme.displayLarge?.color,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        isTr ? 'Ödeme tutarının düşüm yöntemini seçin' : 'Select how this payment is deducted',
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
-                      ),
-                    ],
+                    color: Colors.grey.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 20),
-
-            // Amount Hero Box
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              decoration: BoxDecoration(
-                color: const Color(0xFF2E3643),
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+
+              // Title
+              Row(
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        isTr ? 'Ödenecek Zekat Tutarı' : 'Zakat Amount to Pay',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.7),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        DateFormat('MMMM yyyy', isTr ? 'tr_TR' : 'en_US').format(DateTime.now()),
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 11),
-                      ),
-                    ],
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(Icons.payments_rounded, color: AppColors.primary, size: 24),
                   ),
-                  Text(
-                    '$sym${formatCurrency(widget.zakatAmount, widget.appState.language)}',
-                    style: const TextStyle(
-                      color: Color(0xFFF3A712),
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isTr ? 'Zekat Ödemesini Onayla' : 'Confirm Zakat Payment',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 18,
+                            color: Theme.of(context).textTheme.displayLarge?.color,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          isTr ? 'Ödeme tutarını girin ve yöntemi seçin' : 'Enter payment amount and select method',
+                          style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 20),
+              const SizedBox(height: 20),
 
-            Text(
-              isTr ? 'DÜŞÜM YÖNTEMİ' : 'DEDUCTION METHOD',
-              style: TextStyle(
-                color: Colors.grey.shade500,
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.1,
+              // Amount Hero Box
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2E3643),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isTr ? 'Kalan Zekat Tutarı' : 'Remaining Zakat',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.7),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          DateFormat('MMMM yyyy', isTr ? 'tr_TR' : 'en_US').format(DateTime.now()),
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 12),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      '$sym${formatCurrency(widget.remainingAmount, widget.appState.language)}',
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
+              const SizedBox(height: 16),
 
-            // Option 1: Cash Deduction
-            _buildOptionTile(
-              context: context,
-              title: isTr ? 'Nakit Varlıktan Düş' : 'Deduct from Cash Asset',
-              subtitle: isTr
-                  ? 'Mevcut nakit veya banka hesabınızdan zekat tutarı eksiltilir.'
-                  : 'Deducts the zakat amount from your selected cash or bank account.',
-              icon: Icons.account_balance_wallet_rounded,
-              value: ZakatPaymentMethod.cashDeduction,
-              enabled: cashAssets.isNotEmpty,
-              extraWidget: (_selectedMethod == ZakatPaymentMethod.cashDeduction && cashAssets.isNotEmpty)
-                  ? _buildCashAssetSelector(cashAssets, isTr, isDark)
-                  : (cashAssets.isEmpty
-                      ? Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text(
-                            isTr ? 'Kayıtlı nakit varlığınız bulunmamaktadır.' : 'No cash assets available.',
-                            style: TextStyle(color: Colors.orange.shade400, fontSize: 11),
-                          ),
-                        )
-                      : null),
-            ),
-            const SizedBox(height: 10),
-
-            // Option 2: Add as Debt
-            _buildOptionTile(
-              context: context,
-              title: isTr ? 'Borç Olarak Ekle' : 'Add as Liability / Debt',
-              subtitle: isTr
-                  ? 'Borçlar hanesine zekat borcu olarak eklenir ve net matrahtan düşülür.'
-                  : 'Adds to your debts list and automatically reduces net zakatable wealth.',
-              icon: Icons.money_off_rounded,
-              value: ZakatPaymentMethod.addedDebt,
-              enabled: true,
-            ),
-            const SizedBox(height: 10),
-
-            // Option 3: Record Only
-            _buildOptionTile(
-              context: context,
-              title: isTr ? 'Sadece Geçmişe Kaydet' : 'Record to History Only',
-              subtitle: isTr
-                  ? 'Mevcut varlık ve borçlarınız değiştirilmez, yalnızca geçmiş kaydı tutulur.'
-                  : 'Leaves existing assets and debts unchanged, only saves a history record.',
-              icon: Icons.history_edu_rounded,
-              value: ZakatPaymentMethod.recordOnly,
-              enabled: true,
-            ),
-            const SizedBox(height: 24),
-
-            // Action Buttons
-            Row(
-              children: [
-                Expanded(
-                  flex: 1,
-                  child: TextButton(
-                    onPressed: _isProcessing ? null : () => Navigator.pop(context, false),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    child: Text(
-                      isTr ? 'İptal' : 'Cancel',
-                      style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.bold),
-                    ),
-                  ),
+              // Payment Amount Input
+              TextFormField(
+                controller: _amountController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [ThousandsSeparatorInputFormatter(isTurkish: isTr)],
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                onChanged: (_) => setState(() {}),
+                decoration: AppFormControls.inputDecoration(
+                  context: context,
+                  labelText: isTr ? 'Ödenecek Tutar' : 'Payment Amount',
+                  suffixText: sym,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 2,
-                  child: ElevatedButton(
-                    onPressed: _isProcessing ? null : _processPayment,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFF3A712),
-                      foregroundColor: Colors.black87,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      elevation: 0,
-                    ),
-                    child: _isProcessing
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black87),
+                validator: (val) => validatePaymentAmount(
+                  input: val ?? '',
+                  maxRemaining: widget.remainingAmount,
+                  language: widget.appState.language,
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              Text(
+                isTr ? 'DÜŞÜM YÖNTEMİ' : 'DEDUCTION METHOD',
+                style: TextStyle(
+                  color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.1,
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              // Option 1: Cash Deduction
+              _buildOptionTile(
+                context: context,
+                title: isTr ? 'Nakit Varlıktan Düş' : 'Deduct from Cash Asset',
+                subtitle: isTr
+                    ? 'Mevcut nakit veya banka hesabınızdan ödenen tutar eksiltilir.'
+                    : 'Deducts the paid amount from your selected cash or bank account.',
+                icon: Icons.account_balance_wallet_rounded,
+                value: ZakatPaymentMethod.cashDeduction,
+                enabled: cashAssets.isNotEmpty,
+                extraWidget: (_selectedMethod == ZakatPaymentMethod.cashDeduction && cashAssets.isNotEmpty)
+                    ? _buildCashAssetSelector(cashAssets, isTr, isDark)
+                    : (cashAssets.isEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              isTr ? 'Kayıtlı nakit varlığınız bulunmamaktadır.' : 'No cash assets available.',
+                              style: TextStyle(color: Colors.orange.shade600, fontSize: 12),
+                            ),
                           )
-                        : Text(
-                            isTr ? 'Ödemeyi Tamamla' : 'Complete Payment',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                          ),
+                        : null),
+              ),
+              const SizedBox(height: 10),
+
+              // Option 2: Record Only
+              _buildOptionTile(
+                context: context,
+                title: isTr ? 'Sadece Geçmişe Kaydet' : 'Record to History Only',
+                subtitle: isTr
+                    ? 'Mevcut varlık ve borçlarınız değiştirilmez, yalnızca geçmiş kaydı tutulur.'
+                    : 'Leaves existing assets and debts unchanged, only saves a history record.',
+                icon: Icons.history_edu_rounded,
+                value: ZakatPaymentMethod.recordOnly,
+                enabled: true,
+              ),
+              const SizedBox(height: 24),
+
+              // Action Buttons
+              Row(
+                children: [
+                  Expanded(
+                    flex: 1,
+                    child: TextButton(
+                      onPressed: _isProcessing ? null : () => Navigator.pop(context, false),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      child: Text(
+                        isTr ? 'İptal' : 'Cancel',
+                        style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.bold),
+                      ),
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: ElevatedButton(
+                      onPressed: _isProcessing ? null : _processPayment,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.black87,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      child: _isProcessing
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black87),
+                            )
+                          : Text(
+                              isTr ? 'Ödemeyi Tamamla' : 'Complete Payment',
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -497,7 +513,7 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
           dropdownColor: Theme.of(context).colorScheme.surface,
           items: cashAssets.map((asset) {
             final assetCurrency = asset.details?['currency']?.toString().toUpperCase() ?? 'TRY';
-            final deductAmount = _calculateAmountInAssetCurrency(asset, widget.zakatAmount);
+            final deductAmount = _calculateAmountInAssetCurrency(asset, _activeInputAmount());
             final currentVal = double.tryParse(asset.details?['originalAmount']?.toString() ?? '') ?? asset.value;
             final remainingVal = (currentVal - deductAmount).clamp(0.0, double.infinity);
             final currSym = _getCurrencySymbol(assetCurrency);
@@ -542,12 +558,12 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: isSelected
-                ? const Color(0xFFF3A712).withValues(alpha: isDark ? 0.12 : 0.08)
+                ? AppColors.primary.withValues(alpha: isDark ? 0.12 : 0.08)
                 : (isDark ? AppTheme.surfaceDark : AppTheme.surfaceLight),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: isSelected
-                  ? const Color(0xFFF3A712)
+                  ? AppColors.primary
                   : (isDark ? Colors.white10 : Colors.grey.shade200),
               width: isSelected ? 1.5 : 1,
             ),
@@ -559,7 +575,9 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
                 children: [
                   Icon(
                     icon,
-                    color: isSelected ? const Color(0xFFF3A712) : Colors.grey.shade500,
+                    color: isSelected
+                        ? AppColors.primary
+                        : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                     size: 20,
                   ),
                   const SizedBox(width: 12),
@@ -578,7 +596,11 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
                         const SizedBox(height: 2),
                         Text(
                           subtitle,
-                          style: TextStyle(fontSize: 11, color: Colors.grey.shade500, height: 1.3),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                            height: 1.3,
+                          ),
                         ),
                       ],
                     ),
@@ -589,7 +611,9 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: isSelected ? const Color(0xFFF3A712) : Colors.grey.shade400,
+                        color: isSelected
+                            ? AppColors.primary
+                            : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                         width: 2,
                       ),
                     ),
@@ -600,7 +624,7 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
                               height: 10,
                               decoration: const BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: Color(0xFFF3A712),
+                                color: AppColors.primary,
                               ),
                             ),
                           )

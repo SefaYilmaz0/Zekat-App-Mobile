@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import '../providers/app_state_provider.dart';
 import '../domain/enums.dart';
+import '../services/notification_service.dart';
+import '../utils/hijri_date_helper.dart';
 
 import '../../features/assets/presentation/widgets/add_asset_dialog.dart';
 import '../../features/summary/presentation/summary_screen.dart';
@@ -30,7 +33,28 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     _pageController = PageController(initialPage: _currentIndex);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _runVersionCheck();
+      _rescheduleZakatRemindersIfNeeded();
     });
+  }
+
+  Future<void> _rescheduleZakatRemindersIfNeeded() async {
+    final settingsBox = Hive.box('settings');
+    final notifEnabled =
+        settingsBox.get('notifications_enabled', defaultValue: false) as bool;
+    if (!notifEnabled) return;
+
+    final hMonth = settingsBox.get('zakat_hijri_month') as int?;
+    final hDay = settingsBox.get('zakat_hijri_day') as int?;
+    if (hMonth == null || hDay == null) return;
+
+    final days = HijriDateHelper.getDaysUntilNextZakat(hMonth, hDay);
+    if (days == null || days <= 0) return;
+
+    final isTr = ref.read(appStateProvider).language == Language.tr;
+    await NotificationService().scheduleZakatReminders(
+      daysUntilAnniversary: days,
+      isTr: isTr,
+    );
   }
 
   Future<void> _runVersionCheck() async {
@@ -111,7 +135,9 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
 
     Widget buildNavItem(int index, IconData icon, String label) {
       final isSelected = _currentIndex == index;
-      final color = isSelected ? Theme.of(context).primaryColor : Colors.grey.shade500;
+      final color = isSelected
+          ? Theme.of(context).primaryColor
+          : (appState.isDark ? Colors.grey.shade400 : Colors.grey.shade600);
       return Expanded(
         child: InkWell(
           onTap: () {
@@ -122,14 +148,14 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
             );
           },
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.symmetric(vertical: 6),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, color: color, size: 26),
+                Icon(icon, color: color, size: 24),
                 const SizedBox(height: 2),
-                Text(label, style: TextStyle(color: color, fontSize: 11, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500)),
+                Text(label, style: TextStyle(color: color, fontSize: 12, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500)),
               ],
             ),
           ),

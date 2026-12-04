@@ -79,6 +79,8 @@ class AssetCategoryAdapter extends TypeAdapter<AssetCategory> {
         return AssetCategory.debt;
       case 6:
         return AssetCategory.silver;
+      case 7:
+        return AssetCategory.trade;
       default:
         return AssetCategory.gold;
     }
@@ -107,6 +109,9 @@ class AssetCategoryAdapter extends TypeAdapter<AssetCategory> {
         break;
       case AssetCategory.silver:
         writer.writeByte(6);
+        break;
+      case AssetCategory.trade:
+        writer.writeByte(7);
         break;
     }
   }

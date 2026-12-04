@@ -6,6 +6,7 @@ import '../../../../core/domain/enums.dart';
 import '../../../../core/providers/app_state_provider.dart';
 import '../../../../core/constants/currency_constants.dart';
 import '../../../../core/theme.dart';
+import '../../../../core/utils/number_parser.dart';
 import '../../../../core/presentation/widgets/app_form_controls.dart';
 import '../../domain/asset_model.dart';
 import '../../../exchange_rates/presentation/exchange_rate_provider.dart';
@@ -25,14 +26,23 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
   final _formKey = GlobalKey<FormState>();
   String _currency = 'TRY';
   final _cashAmountController = TextEditingController();
+  final _tradeNameController = TextEditingController();
   bool _isShortTerm = true;
 
   @override
   void initState() {
     super.initState();
     if (widget.existingAsset != null) {
+      final isTr = ref.read(appStateProvider).language == Language.tr;
+      if (widget.category == AssetCategory.trade) {
+        _tradeNameController.text = widget.existingAsset!.name;
+      }
       _currency = widget.existingAsset!.details?['currency'] ?? 'TRY';
-      _cashAmountController.text = widget.existingAsset!.details?['originalAmount'] ?? '';
+      final rawAmount = widget.existingAsset!.details?['originalAmount']?.toString() ?? '';
+      final parsedAmount = double.tryParse(rawAmount);
+      _cashAmountController.text = parsedAmount != null
+          ? formatForInput(parsedAmount, isTurkish: isTr, groupThousands: true)
+          : rawAmount;
       _isShortTerm = widget.existingAsset!.details?['isShortTerm'] != false;
     }
   }
@@ -40,6 +50,7 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
   @override
   void dispose() {
     _cashAmountController.dispose();
+    _tradeNameController.dispose();
     super.dispose();
   }
 
@@ -53,19 +64,21 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
     final conversionRate = CurrencyConstants.getConversionRate(appState.currency, rates);
     final currentRate = CurrencyConstants.getCurrencyToTryRate(_currency, rates);
 
-    final amount = double.tryParse(_cashAmountController.text) ?? 0.0;
+    final amount = parseLocalizedNumber(_cashAmountController.text, isTurkish: isTr) ?? 0.0;
     final totalValueTRY = amount * currentRate;
     final totalValueConverted = totalValueTRY / conversionRate;
 
     String getTitle() {
       if (widget.category == AssetCategory.debt) return isTr ? 'Borç Ekle' : 'Add Debt';
       if (widget.category == AssetCategory.receivable) return isTr ? 'Alacak Ekle' : 'Add Receivable';
+      if (widget.category == AssetCategory.trade) return isTr ? 'Ticari Mal & Yatırım' : 'Trade & Investment';
       return isTr ? 'Nakit Ekle' : 'Add Cash';
     }
 
     String getLabelText() {
       if (widget.category == AssetCategory.debt) return isTr ? 'Borç Miktarı' : 'Debt Amount';
       if (widget.category == AssetCategory.receivable) return isTr ? 'Alacak Miktarı' : 'Receivable Amount';
+      if (widget.category == AssetCategory.trade) return isTr ? 'Toplam Değer' : 'Total Value';
       return isTr ? 'Nakit Miktarı' : 'Cash Amount';
     }
 
@@ -84,11 +97,44 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
                 onPressed: widget.onBack,
               ),
               const SizedBox(width: 8),
-              Text(getTitle(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(getTitle(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                    if (widget.category == AssetCategory.trade) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        isTr ? 'Stok, hisse, fon, kripto, altın hesabı' : 'Inventory, stocks, funds, crypto, gold account',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: appState.isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 16),
-          Text(isTr ? 'PARA BİRİMİ' : 'CURRENCY', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
+          if (widget.category == AssetCategory.trade) ...[
+            TextFormField(
+              controller: _tradeNameController,
+              decoration: AppFormControls.inputDecoration(
+                context: context,
+                labelText: isTr ? 'Varlık Adı (Örn: Stok, Hisse, Fon)' : 'Asset Name (e.g. Inventory, Stocks)',
+              ),
+              validator: (val) {
+                if (val == null || val.trim().isEmpty) {
+                  return isTr ? 'Lütfen bir varlık adı girin' : 'Please enter an asset name';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+          ],
+          Text(isTr ? 'PARA BİRİMİ' : 'CURRENCY', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
           const SizedBox(height: 8),
           AppPillGroup<String>(
             selectedValue: _currency,
@@ -108,12 +154,19 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
               suffixText: _currency,
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [ThousandsSeparatorInputFormatter(isTurkish: isTr)],
             onChanged: (val) => setState(() {}),
-            validator: (val) => val == null || val.isEmpty ? (isTr ? 'Lütfen geçerli bir tutar girin' : 'Please enter a valid amount') : null,
+            validator: (val) {
+              final parsed = parseLocalizedNumber(val ?? '', isTurkish: isTr);
+              if (parsed == null || parsed <= 0) {
+                return isTr ? 'Geçerli bir sayı girin (örn. 1.250,50)' : 'Enter a valid number (e.g. 1,250.50)';
+              }
+              return null;
+            },
           ),
           if (widget.category == AssetCategory.debt) ...[
             const SizedBox(height: 16),
-            Text(isTr ? 'BORÇ VADESİ' : 'DEBT TERM', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
+            Text(isTr ? 'BORÇ VADESİ' : 'DEBT TERM', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
             const SizedBox(height: 8),
             AppPillGroup<bool>(
               selectedValue: _isShortTerm,
@@ -140,7 +193,7 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
                   : (_isShortTerm
                       ? 'Debts due within 1 year are deducted from the nisab in Hanafi and Hanbali schools.'
                       : 'According to fiqh, long-term installments beyond the current year are not deducted.'),
-              style: const TextStyle(fontSize: 10, color: AppColors.textMuted, height: 1.3),
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted, height: 1.3),
             ),
           ],
           const SizedBox(height: 16),
@@ -170,14 +223,18 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
                           : (isTr ? 'Uzun Vadeli Borç' : 'Long-Term Debt');
                     }
 
+                    final assetName = widget.category == AssetCategory.trade
+                        ? _tradeNameController.text.trim()
+                        : '$_currency $categoryName';
+
                     final asset = AssetModel(
                       id: widget.existingAsset?.id ?? const Uuid().v4(),
-                      name: '$_currency $categoryName',
+                      name: assetName,
                       category: widget.category,
                       value: totalValueTRY,
                       details: {
                         'currency': _currency,
-                        'originalAmount': _cashAmountController.text,
+                        'originalAmount': amount.toString(),
                         'exchangeRate': currentRate,
                         'isShortTerm': _isShortTerm,
                       },

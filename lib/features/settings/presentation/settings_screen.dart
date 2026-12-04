@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../../core/domain/enums.dart';
 import '../../../core/domain/app_state.dart';
 import '../../../core/providers/app_state_provider.dart';
+import '../../../core/services/backup_service.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/hijri_date_helper.dart';
+import '../../../core/utils/rate_freshness.dart';
+import '../../../core/utils/sect_labels.dart';
 import '../../assets/domain/asset_model.dart';
 import '../../history/domain/history_model.dart';
-import '../../exchange_rates/data/exchange_rate_repository.dart';
 import '../../exchange_rates/presentation/exchange_rate_provider.dart';
 import '../../exchange_rates/domain/exchange_rate_model.dart';
 import '../../calculator/presentation/calculator_provider.dart';
@@ -19,6 +23,7 @@ import '../../../core/services/notification_service.dart';
 import '../../../core/theme.dart';
 import '../../../core/presentation/widgets/app_card.dart';
 import '../../../core/presentation/widgets/app_form_controls.dart';
+import '../../../core/presentation/widgets/havl_date_dialog.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -28,14 +33,11 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  List<ExchangeRateModel> _rates = [];
-  bool _isLoadingRates = true;
   String _version = '1.0.0';
 
   @override
   void initState() {
     super.initState();
-    _fetchRates();
     _loadVersion();
   }
 
@@ -48,18 +50,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         });
       }
     } catch (_) {}
-  }
-
-  Future<void> _fetchRates() async {
-    setState(() => _isLoadingRates = true);
-    final repo = ExchangeRateRepository();
-    final rates = await repo.getRates();
-    if (mounted) {
-      setState(() {
-        _rates = rates;
-        _isLoadingRates = false;
-      });
-    }
   }
 
   Widget _buildSectionHeader(String title) {
@@ -91,6 +81,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final notifier = ref.read(appStateProvider.notifier);
     final isTr = appState.language == Language.tr;
     final isDark = appState.isDark;
+    final ratesAsync = ref.watch(exchangeRatesProvider);
+    final rates = ratesAsync.value ?? <ExchangeRateModel>[];
+    final isInitialRatesLoading = ratesAsync.isLoading && !ratesAsync.hasValue;
+    final isRefreshingRates = ratesAsync.isLoading && ratesAsync.hasValue;
+    final primaryRate = primaryRateFrom(rates);
+    final rateNow = DateTime.now();
+    final rateStatus = primaryRate != null
+        ? evaluateRateFreshness(
+            lastUpdate: primaryRate.lastUpdate,
+            isFallback: primaryRate.isFallback,
+            now: rateNow,
+          )
+        : null;
+    final isRateWarning =
+        rateStatus == RateFreshnessStatus.stale ||
+        rateStatus == RateFreshnessStatus.fallback;
+    final lastSyncText = primaryRate != null
+        ? formatSettingsLastUpdate(
+            primaryRate.lastUpdate,
+            primaryRate.isFallback,
+            rateNow,
+            source: primaryRate.source,
+            language: appState.language,
+          )
+        : (isTr ? 'Son Güncelleme: --:--' : 'Last Sync: --:--');
     final settingsBox = Hive.box('settings');
     final currencyFormat = settingsBox.get('currency_format', defaultValue: 'auto');
     final zakatMonth = settingsBox.get('zakat_hijri_month') as int?;
@@ -144,30 +159,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF3A712).withValues(alpha: 0.1),
+                    color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.bookmark_border_rounded, color: Color(0xFFF3A712), size: 20),
+                  child: const Icon(Icons.bookmark_border_rounded, color: AppColors.primary, size: 20),
                 ),
                 title: Text(isTr ? 'Mezhep' : 'Sect', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 subtitle: Text(
                   isTr ? 'Ziynet muafiyeti ve borç kuralları' : 'Rules for jewelry exemption & debts',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                 ),
                 trailing: _buildSelectorPill<Sect>(
                   value: appState.sect,
                   isDark: isDark,
                   items: Sect.values.map((s) {
-                    String label;
-                    switch (s) {
-                      case Sect.hanefi: label = isTr ? 'Hanefi' : 'Hanafi'; break;
-                      case Sect.safi: label = isTr ? 'Şafii' : 'Shafi\'i'; break;
-                      case Sect.maliki: label = isTr ? 'Maliki' : 'Maliki'; break;
-                      case Sect.hanbeli: label = isTr ? 'Hanbeli' : 'Hanbali'; break;
-                    }
                     return DropdownMenuItem(
                       value: s,
-                      child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                      child: Text(sectLabel(s, appState.language), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                     );
                   }).toList(),
                   onChanged: (val) {
@@ -186,12 +194,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.scale_rounded, color: Color(0xFFF3A712), size: 20),
+                  child: const Icon(Icons.scale_rounded, color: AppColors.primary, size: 20),
                 ),
                 title: Text(isTr ? 'Nisab Türü' : 'Nisab Type', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 subtitle: Text(
                   isTr ? 'Zenginlik asgari sınırı' : 'Minimum obligation threshold',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                 ),
                 trailing: _buildSelectorPill<NisabType>(
                   value: appState.nisabType,
@@ -203,7 +211,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                     DropdownMenuItem(
                       value: NisabType.silver,
-                      child: Text(isTr ? 'Gümüş (595 gr)' : 'Silver (595 gr)', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                      child: Text(isTr ? 'Gümüş (561 gr)' : 'Silver (561 gr)', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                     ),
                   ],
                   onChanged: (val) {
@@ -225,12 +233,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.currency_exchange_rounded, color: Color(0xFFF3A712), size: 20),
+                  child: const Icon(Icons.currency_exchange_rounded, color: AppColors.primary, size: 20),
                 ),
                 title: Text(isTr ? 'Para Birimi' : 'Base Currency', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 subtitle: Text(
                   isTr ? 'Değerleme ve gösterim para birimi' : 'Display and valuation currency',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                 ),
                 trailing: _buildSelectorPill<AppCurrency>(
                   value: appState.currency,
@@ -266,12 +274,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.pin_outlined, color: Color(0xFFF3A712), size: 20),
+                  child: const Icon(Icons.pin_outlined, color: AppColors.primary, size: 20),
                 ),
                 title: Text(isTr ? 'Sayı Formatı' : 'Number Format', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 subtitle: Text(
                   isTr ? 'Basamak ayracı biçimi' : 'Thousand and decimal separator',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                 ),
                 trailing: _buildSelectorPill<String>(
                   value: currencyFormat,
@@ -302,15 +310,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.calendar_month_outlined, color: Color(0xFFF3A712), size: 20),
+                  child: const Icon(Icons.calendar_month_outlined, color: AppColors.primary, size: 20),
                 ),
                 title: Text(isTr ? 'Zekat Yıl Dönümü (Havl)' : 'Zakat Anniversary (Hawl)', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 subtitle: Text(
                   isTr ? 'Hicri takvim üzerinden yıllık takip' : 'Yearly tracking on Hijri calendar',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                 ),
                 trailing: InkWell(
-                  onTap: () => _showZakatDateDialog(context, settingsBox, isTr, appState.language, zakatMonth, zakatDay),
+                  onTap: () => _openZakatDateDialog(context, settingsBox, appState.language, zakatMonth, zakatDay),
                   borderRadius: BorderRadius.circular(10),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -340,7 +348,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ),
                 ),
-                onTap: () => _showZakatDateDialog(context, settingsBox, isTr, appState.language, zakatMonth, zakatDay),
+                onTap: () => _openZakatDateDialog(context, settingsBox, appState.language, zakatMonth, zakatDay),
               ),
             ],
           ),
@@ -359,7 +367,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.translate_rounded, color: Color(0xFFF3A712), size: 20),
+                  child: const Icon(Icons.translate_rounded, color: AppColors.primary, size: 20),
                 ),
                 title: Text(isTr ? 'Uygulama Dili' : 'Language', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 trailing: _buildSelectorPill<Language>(
@@ -394,7 +402,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 title: Text(isTr ? 'Karanlık Tema' : 'Dark Mode', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 subtitle: Text(
                   isTr ? 'Göz yormayan koyu renkler' : 'Comfortable low-light colors',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                 ),
                 value: appState.isDark,
                 activeThumbColor: AppColors.primary,
@@ -411,12 +419,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.notifications_active_outlined, color: Color(0xFFF3A712), size: 20),
+                  child: const Icon(Icons.notifications_active_outlined, color: AppColors.primary, size: 20),
                 ),
                 title: Text(isTr ? 'Zekat Hatırlatıcıları' : 'Zakat Reminders', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 subtitle: Text(
                   isTr ? 'Yıl dönümüne 30 gün, 7 gün ve gününde bildirim' : 'Notification at 30 days, 7 days and on anniversary',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                 ),
                 value: settingsBox.get('notifications_enabled', defaultValue: false) as bool,
                 activeThumbColor: AppColors.primary,
@@ -475,46 +483,59 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           // 3. Canlı Piyasa Kurları
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               _buildSectionHeader(isTr ? 'GÜNCEL PİYASA KURLARI' : 'LIVE MARKET RATES'),
               Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Row(
-                  children: [
-                    Text(
-                      isTr
-                          ? 'Son Güncelleme: ${_rates.isNotEmpty ? "${_rates.first.lastUpdate.hour.toString().padLeft(2, '0')}:${_rates.first.lastUpdate.minute.toString().padLeft(2, '0')}" : "--:--"}'
-                          : 'Last Sync: ${_rates.isNotEmpty ? "${_rates.first.lastUpdate.hour.toString().padLeft(2, '0')}:${_rates.first.lastUpdate.minute.toString().padLeft(2, '0')}" : "--:--"}',
-                      style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.refresh_rounded, size: 16),
-                      color: Theme.of(context).primaryColor,
-                      onPressed: _fetchRates,
-                      constraints: const BoxConstraints(),
-                      padding: const EdgeInsets.only(left: 4, right: 4),
-                    )
-                  ],
-                ),
+                padding: const EdgeInsets.only(bottom: 4),
+                child: isRefreshingRates
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.primary,
+                        ),
+                      )
+                    : IconButton(
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        color: Theme.of(context).primaryColor,
+                        onPressed: () => ref.invalidate(exchangeRatesProvider),
+                        constraints: const BoxConstraints(),
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      ),
               ),
             ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 4, right: 4, bottom: 8),
+            child: Text(
+              lastSyncText,
+              style: TextStyle(
+                color: isRateWarning
+                    ? (isDark ? Colors.orange.shade300 : Colors.orange.shade800)
+                    : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                fontSize: 12,
+                fontWeight: isRateWarning ? FontWeight.w600 : FontWeight.normal,
+              ),
+            ),
           ),
           _buildCard(
             isDark: isDark,
             children: [
-              if (_isLoadingRates)
+              if (isInitialRatesLoading)
                 const Padding(
                   padding: EdgeInsets.all(24),
-                  child: Center(child: CircularProgressIndicator(color: Color(0xFFF3A712))),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
                 )
               else ...[
-                _buildRateRow('GOLD', isTr ? 'Gram Altın (24K)' : 'Gold (24K)', Icons.grid_goldenratio_rounded, appState.language, appState),
+                _buildRateRow('GOLD', isTr ? 'Gram Altın (24K)' : 'Gold (24K)', Icons.grid_goldenratio_rounded, appState.language, appState, rates),
                 const Divider(height: 1, indent: 56),
-                _buildRateRow('SILVER', isTr ? 'Gram Gümüş' : 'Gram Silver', Icons.diamond_outlined, appState.language, appState),
+                _buildRateRow('SILVER', isTr ? 'Gram Gümüş' : 'Gram Silver', Icons.diamond_outlined, appState.language, appState, rates),
                 const Divider(height: 1, indent: 56),
-                _buildRateRow('USD', 'Amerikan Doları (USD)', Icons.attach_money_rounded, appState.language, appState),
+                _buildRateRow('USD', 'Amerikan Doları (USD)', Icons.attach_money_rounded, appState.language, appState, rates),
                 const Divider(height: 1, indent: 56),
-                _buildRateRow('EUR', 'Euro (EUR)', Icons.euro_rounded, appState.language, appState),
+                _buildRateRow('EUR', 'Euro (EUR)', Icons.euro_rounded, appState.language, appState, rates),
               ],
             ],
           ),
@@ -559,7 +580,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         isTr
                             ? 'Hiçbir finansal bilginiz sunuculara yüklenmez. Tüm hesaplamalar sadece cihazınızda saklanır.'
                             : 'No financial data is uploaded. Calculations and assets remain strictly on your device.',
-                        style: TextStyle(color: Colors.grey.shade500, fontSize: 11, height: 1.4),
+                        style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey.shade600, fontSize: 12, height: 1.4),
                       ),
                     ],
                   ),
@@ -568,7 +589,58 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
 
-          // 5. Bilgi ve Destek
+          // 5. Yedekleme ve Veri
+          _buildSectionHeader(isTr ? 'YEDEKLEME VE VERİ' : 'BACKUP & DATA'),
+          _buildCard(
+            isDark: isDark,
+            children: [
+              ListTile(
+                leading: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.upload_file_rounded, color: AppColors.primary, size: 20),
+                ),
+                title: Text(
+                  isTr ? 'Verileri Dışa Aktar' : 'Export Data',
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                subtitle: Text(
+                  isTr ? 'Varlık, geçmiş ve ayarları JSON olarak yedekle' : 'Back up assets, history, and settings as JSON',
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                ),
+                trailing: Icon(Icons.chevron_right_rounded, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                onTap: () => _showExportDialog(context, isTr),
+              ),
+              const Divider(height: 1, indent: 64),
+              ListTile(
+                leading: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.download_rounded, color: AppColors.primary, size: 20),
+                ),
+                title: Text(
+                  isTr ? 'Verileri İçe Aktar' : 'Import Data',
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                subtitle: Text(
+                  isTr ? 'JSON yedeğinden verileri geri yükle' : 'Restore data from a JSON backup',
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                ),
+                trailing: Icon(Icons.chevron_right_rounded, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                onTap: () => _showImportDialog(context, isTr),
+              ),
+            ],
+          ),
+
+          // 6. Bilgi ve Destek
           _buildSectionHeader(isTr ? 'UYGULAMA BİLGİLERİ VE DESTEK' : 'APP INFO & SUPPORT'),
           _buildCard(
             isDark: isDark,
@@ -656,12 +728,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const SizedBox(height: 8),
                 Text(
                   'ZekatApp v$_version',
-                  style: TextStyle(color: Colors.grey.shade500, fontSize: 12, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  isTr ? 'Diyanet Fıkıh Standartları ile Uyumlu' : 'Aligned with Fiqh Standards',
-                  style: TextStyle(color: Colors.grey.shade400, fontSize: 11),
+                  style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey.shade600, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ],
             ),
@@ -671,10 +738,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Widget _buildRateRow(String code, String name, IconData icon, Language lang, AppState appState) {
-    final conversionRate = CurrencyConstants.getConversionRate(appState.currency, _rates);
+  Widget _buildRateRow(
+    String code,
+    String name,
+    IconData icon,
+    Language lang,
+    AppState appState,
+    List<ExchangeRateModel> rates,
+  ) {
+    final conversionRate = CurrencyConstants.getConversionRate(appState.currency, rates);
 
-    final rate = _rates.firstWhere(
+    final rate = rates.firstWhere(
       (r) => r.currencyCode == code,
       orElse: () => ExchangeRateModel(
         currencyCode: code,
@@ -788,96 +862,231 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  void _showZakatDateDialog(BuildContext context, Box settingsBox, bool isTr, Language lang, int? currentMonth, int? currentDay) {
-    int selectedMonth = currentMonth ?? 9; // Default to Ramadan
-    int selectedDay = currentDay ?? 1;
-
-    showDialog(
+  Future<void> _openZakatDateDialog(
+    BuildContext context,
+    Box settingsBox,
+    Language lang,
+    int? currentMonth,
+    int? currentDay,
+  ) async {
+    final changed = await HavlDateDialog.show(
       context: context,
-      builder: (context) {
+      settingsBox: settingsBox,
+      language: lang,
+      currentMonth: currentMonth,
+      currentDay: currentDay,
+    );
+    if (changed == true && mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _showExportDialog(BuildContext context, bool isTr) async {
+    final jsonText = BackupService.exportCurrentDataToJson();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (!context.mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) {
+        return AlertDialog(
+          backgroundColor: Theme.of(dialogCtx).colorScheme.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Text(
+            isTr ? 'Verileri Dışa Aktar' : 'Export Data',
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          content: Text(
+            isTr
+                ? 'Tüm varlıklarınız, ödeme geçmişiniz ve ayarlarınız JSON yedeği olarak hazırlandı. Dosya olarak paylaşabilir veya metni kopyalayabilirsiniz.'
+                : 'Your assets, payment history, and settings are ready as a JSON backup. You can share it as a file or copy the text.',
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.45,
+              color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: Text(
+                isTr ? 'Kapat' : 'Close',
+                style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: jsonText));
+                if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(isTr ? 'Yedek JSON panoya kopyalandı.' : 'Backup JSON copied to clipboard.'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              },
+              icon: const Icon(Icons.copy_rounded, size: 18, color: AppColors.primary),
+              label: Text(
+                isTr ? 'Panoya Kopyala' : 'Copy JSON',
+                style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
+              ),
+            ),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: () async {
+                try {
+                  final file = await BackupService.writeBackupFile(jsonText);
+                  if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+                  await SharePlus.instance.share(
+                    ShareParams(
+                      files: [XFile(file.path)],
+                      subject: isTr ? 'ZekatApp Yedek' : 'ZakatApp Backup',
+                    ),
+                  );
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(isTr ? 'Dosya paylaşılamadı: $e' : 'Could not share file: $e'),
+                        backgroundColor: Colors.red,
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  }
+                }
+              },
+              icon: const Icon(Icons.share_rounded, size: 18),
+              label: Text(
+                isTr ? 'Dosya Paylaş' : 'Share File',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _showImportDialog(BuildContext context, bool isTr) async {
+    final controller = TextEditingController();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    String? errorText;
+
+    final payload = await showDialog<BackupPayload>(
+      context: context,
+      builder: (dialogCtx) {
         return StatefulBuilder(
-          builder: (context, setStateDialog) {
+          builder: (dialogCtx, setStateDialog) {
             return AlertDialog(
-              backgroundColor: Theme.of(context).colorScheme.surface,
+              backgroundColor: Theme.of(dialogCtx).colorScheme.surface,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              title: Text(isTr ? 'Zekat Yıl Dönümü' : 'Zakat Anniversary', style: const TextStyle(fontWeight: FontWeight.bold)),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    isTr ? 'Zekatınızı her yıl ödediğiniz Hicri tarihi seçin. (Örn: 15 Ramazan)' : 'Select the Hijri date you pay your Zakat every year.',
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
+              title: Text(
+                isTr ? 'Verileri İçe Aktar' : 'Import Data',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              content: SizedBox(
+                width: double.maxFinite,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        flex: 1,
-                        child: DropdownButton<int>(
-                          value: selectedDay,
-                          isExpanded: true,
-                          items: List.generate(30, (i) => i + 1).map((d) => DropdownMenuItem(value: d, child: Text('$d'))).toList(),
-                          onChanged: (val) {
-                            if (val != null) setStateDialog(() => selectedDay = val);
-                          },
+                      Text(
+                        isTr
+                            ? 'Daha önce dışa aktardığınız JSON yedek metnini aşağıya yapıştırın.'
+                            : 'Paste your previously exported JSON backup text below.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        flex: 2,
-                        child: DropdownButton<int>(
-                          value: selectedMonth,
-                          isExpanded: true,
-                          items: List.generate(12, (i) => i + 1).map((m) => DropdownMenuItem(value: m, child: Text(HijriDateHelper.getHijriMonthName(m, lang)))).toList(),
-                          onChanged: (val) {
-                            if (val != null) setStateDialog(() => selectedMonth = val);
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () async {
+                            final data = await Clipboard.getData(Clipboard.kTextPlain);
+                            if (data?.text != null) {
+                              setStateDialog(() {
+                                controller.text = data!.text!;
+                                errorText = null;
+                              });
+                            }
                           },
+                          icon: const Icon(Icons.paste_rounded, size: 16, color: AppColors.primary),
+                          label: Text(
+                            isTr ? 'Panodan Yapıştır' : 'Paste from Clipboard',
+                            style: const TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.bold),
+                          ),
                         ),
                       ),
+                      TextField(
+                        controller: controller,
+                        maxLines: 6,
+                        style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+                        decoration: InputDecoration(
+                          hintText: '{"version": 1, ...}',
+                          hintStyle: TextStyle(
+                            fontSize: 12,
+                            color: isDark ? Colors.grey.shade500 : Colors.grey.shade600,
+                          ),
+                          filled: true,
+                          fillColor: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.grey.shade50,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        onChanged: (_) {
+                          if (errorText != null) {
+                            setStateDialog(() => errorText = null);
+                          }
+                        },
+                      ),
+                      if (errorText != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          errorText!,
+                          style: const TextStyle(color: AppColors.debtRed, fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                      ],
                     ],
                   ),
-                  if (currentMonth != null) ...[
-                    const SizedBox(height: 16),
-                    TextButton.icon(
-                      onPressed: () async {
-                        await settingsBox.delete('zakat_hijri_month');
-                        await settingsBox.delete('zakat_hijri_day');
-                        await NotificationService().cancelAllReminders();
-                        setState(() {});
-                        if (context.mounted) Navigator.pop(context);
-                      },
-                      icon: const Icon(Icons.delete_outline, color: Colors.red, size: 18),
-                      label: Text(isTr ? 'Tarihi Temizle' : 'Clear Date', style: const TextStyle(color: Colors.red)),
-                    )
-                  ]
-                ],
+                ),
               ),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(isTr ? 'İptal' : 'Cancel', style: const TextStyle(color: Colors.grey)),
+                  onPressed: () => Navigator.pop(dialogCtx),
+                  child: Text(
+                    isTr ? 'İptal' : 'Cancel',
+                    style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                  ),
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFF3A712),
+                    backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  onPressed: () async {
-                    await settingsBox.put('zakat_hijri_month', selectedMonth);
-                    await settingsBox.put('zakat_hijri_day', selectedDay);
-                    final notifEnabled = settingsBox.get('notifications_enabled', defaultValue: false) as bool;
-                    if (notifEnabled) {
-                      final days = HijriDateHelper.getDaysUntilNextZakat(selectedMonth, selectedDay) ?? 0;
-                      await NotificationService().scheduleZakatReminders(
-                        daysUntilAnniversary: days,
-                        isTr: isTr,
-                      );
+                  onPressed: () {
+                    try {
+                      final parsed = BackupService.decodeFromJson(controller.text);
+                      Navigator.pop(dialogCtx, parsed);
+                    } on FormatException catch (e) {
+                      setStateDialog(() {
+                        errorText = isTr
+                            ? 'Geçersiz yedek verisi: ${e.message}'
+                            : 'Invalid backup data: ${e.message}';
+                      });
                     }
-                    setState(() {});
-                    if (context.mounted) Navigator.pop(context);
                   },
-                  child: Text(isTr ? 'Kaydet' : 'Save'),
+                  child: Text(
+                    isTr ? 'Devam Et' : 'Continue',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
                 ),
               ],
             );
@@ -885,5 +1094,72 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         );
       },
     );
+    controller.dispose();
+
+    if (payload == null || !context.mounted) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (confirmCtx) {
+        return AlertDialog(
+          backgroundColor: Theme.of(confirmCtx).colorScheme.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Text(
+            isTr ? 'Mevcut Verilerin Üzerine Yazılsın mı?' : 'Overwrite Current Data?',
+            style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.debtRed),
+          ),
+          content: Text(
+            isTr
+                ? 'Bu işlem mevcut tüm varlıklarınızı, geçmiş kayıtlarınızı ve ayarlarınızı silip yedekteki verilerle (${payload.assets.length} varlık, ${payload.history.length} geçmiş kaydı) değiştirecektir.\n\nDevam etmek istiyor musunuz?'
+                : 'This will replace all your current assets, history records, and settings with the backup (${payload.assets.length} assets, ${payload.history.length} history records).\n\nDo you want to continue?',
+            style: const TextStyle(fontSize: 13, height: 1.45),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(confirmCtx, false),
+              child: Text(
+                isTr ? 'İptal' : 'Cancel',
+                style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.debtRed,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: () => Navigator.pop(confirmCtx, true),
+              child: Text(
+                isTr ? 'Evet, Geri Yükle' : 'Yes, Restore',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    await BackupService.restoreToHive(
+      payload: payload,
+      appStateNotifier: ref.read(appStateProvider.notifier),
+    );
+    ref.invalidate(assetsProvider);
+    ref.invalidate(calculatorProvider);
+    if (mounted) {
+      setState(() {});
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isTr ? 'Veriler yedekten başarıyla geri yüklendi.' : 'Data restored from backup successfully.',
+          ),
+          backgroundColor: AppColors.green,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 }

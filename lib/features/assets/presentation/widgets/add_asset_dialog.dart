@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/domain/enums.dart';
 import '../../../../core/providers/app_state_provider.dart';
 import '../../../../core/presentation/widgets/app_bottom_sheet.dart';
+import '../../../../core/theme.dart';
 import '../../domain/asset_model.dart';
 import 'gold_asset_form.dart';
 import 'silver_asset_form.dart';
@@ -45,7 +46,7 @@ class _AddAssetDialogState extends ConsumerState<AddAssetDialog> {
         title: isTr ? 'Altın & Ziynet' : 'Gold & Jewelry',
         subtitle: isTr ? 'Gram, çeyrek, cumhuriyet ve ziynet takılar' : 'Gram, coins, jewelry & bullion',
         icon: Icons.grid_goldenratio_rounded,
-        iconColor: const Color(0xFFF3A712),
+        iconColor: AppColors.primary,
         bgColor: const Color(0xFFFEF3C7),
       ),
       (
@@ -55,6 +56,14 @@ class _AddAssetDialogState extends ConsumerState<AddAssetDialog> {
         icon: Icons.payments_rounded,
         iconColor: const Color(0xFF10B981),
         bgColor: const Color(0xFFD1FAE5),
+      ),
+      (
+        cat: AssetCategory.trade,
+        title: isTr ? 'Ticari Mal & Yatırım' : 'Trade & Investment',
+        subtitle: isTr ? 'Stok, hisse, fon, kripto, altın hesabı' : 'Inventory, stocks, funds, crypto, gold account',
+        icon: Icons.storefront_rounded,
+        iconColor: const Color(0xFF6366F1),
+        bgColor: const Color(0xFFE0E7FF),
       ),
       (
         cat: AssetCategory.silver,
@@ -119,13 +128,13 @@ class _AddAssetDialogState extends ConsumerState<AddAssetDialog> {
                 const SizedBox(height: 4),
                 Text(
                   isTr ? 'Hesaplamaya dahil edilecek türü seçin' : 'Select category to include in calculation',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                 ),
               ],
             ),
             IconButton(
               onPressed: () => Navigator.pop(context),
-              icon: Icon(Icons.close_rounded, color: Colors.grey.shade500),
+              icon: Icon(Icons.close_rounded, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
               tooltip: isTr ? 'Kapat' : 'Close',
             ),
           ],
@@ -179,14 +188,14 @@ class _AddAssetDialogState extends ConsumerState<AddAssetDialog> {
                             Text(
                               item.subtitle,
                               style: TextStyle(
-                                fontSize: 11,
-                                color: Colors.grey.shade500,
+                                fontSize: 12,
+                                color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      Icon(Icons.chevron_right_rounded, color: Colors.grey.shade400, size: 20),
+                      Icon(Icons.chevron_right_rounded, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600, size: 20),
                     ],
                   ),
                 ),
@@ -217,6 +226,7 @@ class _AddAssetDialogState extends ConsumerState<AddAssetDialog> {
       case AssetCategory.cash:
       case AssetCategory.receivable:
       case AssetCategory.debt:
+      case AssetCategory.trade:
         return CashAssetForm(
           category: _selectedCategory,
           existingAsset: widget.existingAsset,

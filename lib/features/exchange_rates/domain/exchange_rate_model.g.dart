@@ -22,13 +22,15 @@ class ExchangeRateModelAdapter extends TypeAdapter<ExchangeRateModel> {
       buyingPrice: fields[2] as double,
       sellingPrice: fields[3] as double,
       lastUpdate: fields[4] as DateTime,
+      source: fields[5] == null ? 'unknown' : fields[5] as String,
+      isFallback: fields[6] == null ? false : fields[6] as bool,
     );
   }
 
   @override
   void write(BinaryWriter writer, ExchangeRateModel obj) {
     writer
-      ..writeByte(5)
+      ..writeByte(7)
       ..writeByte(0)
       ..write(obj.currencyCode)
       ..writeByte(1)
@@ -38,7 +40,11 @@ class ExchangeRateModelAdapter extends TypeAdapter<ExchangeRateModel> {
       ..writeByte(3)
       ..write(obj.sellingPrice)
       ..writeByte(4)
-      ..write(obj.lastUpdate);
+      ..write(obj.lastUpdate)
+      ..writeByte(5)
+      ..write(obj.source)
+      ..writeByte(6)
+      ..write(obj.isFallback);
   }
 
   @override

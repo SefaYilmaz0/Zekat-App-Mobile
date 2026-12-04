@@ -108,4 +108,16 @@ class AppStateNotifier extends StateNotifier<AppState> {
     );
     box.put('current', state);
   }
+
+  void restoreState(AppState restored) {
+    state = AppState(
+      sect: restored.sect,
+      currency: restored.currency,
+      isDark: restored.isDark,
+      language: restored.language,
+      onboardingComplete: restored.onboardingComplete,
+      nisabType: restored.nisabType,
+    );
+    box.put('current', state);
+  }
 }

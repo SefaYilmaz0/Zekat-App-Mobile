@@ -4,6 +4,7 @@ import '../../../core/constants/currency_constants.dart';
 import '../../assets/domain/asset_model.dart';
 import '../../exchange_rates/domain/exchange_rate_model.dart';
 import 'calculation_result.dart';
+import 'livestock_zakat.dart';
 
 class ZakatCalculatorService {
   CalculationResult calculate({
@@ -23,6 +24,7 @@ class ZakatCalculatorService {
     double agricultureZakat = 0;
     double saimeLivestockZakat = 0;
     double totalDisplayAssets = 0;
+    double exemptJewelry = 0;
 
     for (var asset in assets) {
       // Varlığın o anki canlı piyasa kurlarıyla dinamik TRY değeri
@@ -43,6 +45,14 @@ class ZakatCalculatorService {
         }
       } else if (asset.category == AssetCategory.agriculture) {
         totalDisplayAssets += assetValueTRY;
+        // Hanefi dışı mezheplerde 5 vesk (653 kg) altındaki mahsulden öşür alınmaz.
+        final rawKg = asset.details?['quantityKg'];
+        final quantityKg = rawKg is num
+            ? rawKg.toDouble()
+            : double.tryParse(rawKg?.toString() ?? '');
+        if (appState.sect != Sect.hanefi && quantityKg != null && quantityKg < 653.0) {
+          continue;
+        }
         // Tarım ürünleri (Öşür) kendi içinde hesaplanır, genel havuza katılmaz.
         final irrigation = asset.details?['irrigationType'] ?? 'natural';
         final rate = irrigation == 'natural' ? 0.10 : 0.05;
@@ -54,45 +64,16 @@ class ZakatCalculatorService {
           totalZakatableAssets += assetValueTRY;
         } else {
           // Saime Hayvan Hesabı
-          final type = asset.details?['livestockType'] ?? '';
+          final type = asset.details?['livestockType']?.toString() ?? '';
           final quantity = int.tryParse(asset.details?['quantity']?.toString() ?? '0') ?? 0;
           final unitPrice = double.tryParse(asset.details?['unitPrice']?.toString() ?? '0') ?? 0.0;
 
-          int animalZakatCount = 0;
-          double customZakatValue = 0;
-
-          if (type == 'Koyun/Keçi' || type == 'Sheep/Goat') {
-            if (quantity >= 40 && quantity <= 120) {
-              animalZakatCount = 1;
-            } else if (quantity >= 121 && quantity <= 200) {
-              animalZakatCount = 2;
-            } else if (quantity >= 201 && quantity <= 399) {
-              animalZakatCount = 3;
-            } else if (quantity >= 400) {
-              animalZakatCount = quantity ~/ 100;
-            }
-            customZakatValue = animalZakatCount * unitPrice;
-          } else if (type == 'Sığır/Manda' || type == 'Cattle/Buffalo') {
-            if (quantity >= 30 && quantity < 40) {
-              animalZakatCount = 1;
-            } else if (quantity >= 40 && quantity < 60) {
-              animalZakatCount = 1;
-            } else if (quantity >= 60) {
-              animalZakatCount = quantity ~/ 30;
-            }
-            customZakatValue = animalZakatCount * unitPrice;
-          } else if (type == 'Deve' || type == 'Camel') {
-            if (quantity >= 5 && quantity < 25) {
-              // 5-24 arası her 5 devede 1 koyun verilir (koyun değeri ~ deve / 10)
-              final sheepCount = quantity ~/ 5;
-              customZakatValue = sheepCount * (unitPrice / 10);
-            } else if (quantity >= 25) {
-              animalZakatCount = quantity ~/ 25;
-              customZakatValue = animalZakatCount * unitPrice;
-            }
-          }
-
-          saimeLivestockZakat += customZakatValue;
+          final livestockResult = calculateLivestockZakat(
+            type: type,
+            quantity: quantity,
+            unitPrice: unitPrice,
+          );
+          saimeLivestockZakat += livestockResult.value;
         }
       } else {
         // Altın, Gümüş, Nakit, Alacaklar
@@ -103,6 +84,7 @@ class ZakatCalculatorService {
         if ((asset.category == AssetCategory.gold || asset.category == AssetCategory.silver) &&
             asset.details?['isJewelry'] == true &&
             appState.sect != Sect.hanefi) {
+          exemptJewelry += assetValueTRY;
           continue;
         }
 
@@ -110,36 +92,33 @@ class ZakatCalculatorService {
       }
     }
 
-    // Fıkıh kuralı: Hanefi ve Hanbeli mezheplerinde borçlar nisap hesabından düşülür.
-    // Şafii ve Maliki mezheplerinde ise elde mevcut zekata tabi varlıklardan borç düşülmez.
-    double netZakatableAmount = totalZakatableAssets;
-    if (appState.sect == Sect.hanefi || appState.sect == Sect.hanbeli) {
-      netZakatableAmount = totalZakatableAssets - deductibleDebts;
-    }
+    // Fıkıh kuralı: Hanefi, Maliki ve Hanbeli mezheplerinde borçlar nakit/altın/gümüş nisap hesabından düşülür.
+    // Şafii mezhebinde ise elde mevcut zekata tabi varlıklardan borç düşülmez.
+    final appliedDeductedDebts = appState.sect != Sect.safi ? deductibleDebts : 0.0;
+    double netZakatableAmount = totalZakatableAssets - appliedDeductedDebts;
 
     if (netZakatableAmount < 0) {
       netZakatableAmount = 0;
     }
 
-    // Nisab Eşiği Belirleme (Altın: 80.18 gr, Gümüş: 595 gr)
+    // Nisab Eşiği Belirleme (Altın: 80.18 gr, Gümüş: 561 gr)
     final nisabThreshold = appState.nisabType == NisabType.silver
-        ? 595.0 * effectiveSilverRate
+        ? 561.0 * effectiveSilverRate
         : 80.18 * effectiveGoldRate;
     final isNisabReached = netZakatableAmount >= nisabThreshold;
 
-    double zakatToPay = 0;
+    double wealthZakat = 0;
 
     // Altın, gümüş, para ve ticaret mallarının zekatı (%2.5 / 1/40)
     if (isNisabReached) {
-      zakatToPay = netZakatableAmount * 0.025;
-      if (zakatToPay < 0.0) {
-        zakatToPay = 0.0;
+      wealthZakat = netZakatableAmount * 0.025;
+      if (wealthZakat < 0.0) {
+        wealthZakat = 0.0;
       }
     }
 
     // Tarım ve Saime Hayvan zekatları kendi fıkhi oranlarına tabidir ve doğrudan eklenir
-    zakatToPay += agricultureZakat;
-    zakatToPay += saimeLivestockZakat;
+    final zakatToPay = wealthZakat + agricultureZakat + saimeLivestockZakat;
 
     return CalculationResult(
       totalAssets: totalDisplayAssets / conversionRate,
@@ -148,6 +127,12 @@ class ZakatCalculatorService {
       nisabThreshold: nisabThreshold / conversionRate,
       isNisabReached: isNisabReached,
       zakatToPay: zakatToPay / conversionRate,
+      wealthZakat: wealthZakat / conversionRate,
+      agricultureZakat: agricultureZakat / conversionRate,
+      livestockZakat: saimeLivestockZakat / conversionRate,
+      zakatableAssets: totalZakatableAssets / conversionRate,
+      deductedDebts: appliedDeductedDebts / conversionRate,
+      exemptJewelry: exemptJewelry / conversionRate,
       goldRate: effectiveGoldRate / conversionRate,
       silverRate: effectiveSilverRate / conversionRate,
       conversionRate: conversionRate,

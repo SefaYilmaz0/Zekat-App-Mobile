@@ -89,38 +89,75 @@ class HijriDateHelper {
     return '$monthName ${hijri.hYear}';
   }
 
+  /// Verilen Hicri yıl ve ayın gün sayısını (29 veya 30) döner.
+  static int getDaysInHijriMonth(int hYear, int hMonth) {
+    return HijriCalendar().getDaysInMonth(hYear, hMonth);
+  }
+
+  /// Seçilen günü ilgili Hicri ayın gerçek gün sayısına sabitler.
+  static int clampHijriDay(int hYear, int hMonth, int hDay) {
+    final maxDay = getDaysInHijriMonth(hYear, hMonth);
+    return hDay.clamp(1, maxDay);
+  }
+
   /// Seçilen ay ve güne göre bir sonraki Zekat yıl dönümünü (Miladi) döner.
-  static DateTime? getNextZakatDate(int? hMonth, int? hDay) {
-    if (hMonth == null || hDay == null) return null;
+  static DateTime? getNextZakatDate(
+    int? hMonth,
+    int? hDay, {
+    DateTime? referenceDate,
+  }) {
+    if (hMonth == null ||
+        hDay == null ||
+        hMonth < 1 ||
+        hMonth > 12 ||
+        hDay < 1) {
+      return null;
+    }
     try {
-      final today = HijriCalendar.now();
+      final today = referenceDate != null
+          ? HijriCalendar.fromDate(referenceDate)
+          : HijriCalendar.now();
+      final calendar = HijriCalendar();
+      final effectiveDayThisYear = hDay.clamp(
+        1,
+        calendar.getDaysInMonth(today.hYear, hMonth),
+      );
       int targetYear = today.hYear;
 
       // Eğer seçilen tarih bu yıl için geçmişse, bir sonraki yıla at
-      if (hMonth < today.hMonth || (hMonth == today.hMonth && hDay < today.hDay)) {
+      if (hMonth < today.hMonth ||
+          (hMonth == today.hMonth && effectiveDayThisYear < today.hDay)) {
         targetYear++;
       }
 
-      final targetHijri = HijriCalendar()
-        ..hYear = targetYear
-        ..hMonth = hMonth
-        ..hDay = hDay;
+      final clampedDay = hDay.clamp(
+        1,
+        calendar.getDaysInMonth(targetYear, hMonth),
+      );
 
-      return targetHijri.hijriToGregorian(targetYear, hMonth, hDay);
-    } catch (e) {
+      return calendar.hijriToGregorian(targetYear, hMonth, clampedDay);
+    } catch (_) {
       return null;
     }
   }
 
   /// Kalan gün sayısını hesaplar
-  static int? getDaysUntilNextZakat(int? hMonth, int? hDay) {
-    final nextDate = getNextZakatDate(hMonth, hDay);
+  static int? getDaysUntilNextZakat(
+    int? hMonth,
+    int? hDay, {
+    DateTime? referenceDate,
+  }) {
+    final nextDate = getNextZakatDate(
+      hMonth,
+      hDay,
+      referenceDate: referenceDate,
+    );
     if (nextDate == null) return null;
-    
-    final today = DateTime.now();
-    final todayStart = DateTime(today.year, today.month, today.day);
+
+    final base = referenceDate ?? DateTime.now();
+    final todayStart = DateTime(base.year, base.month, base.day);
     final targetStart = DateTime(nextDate.year, nextDate.month, nextDate.day);
-    
+
     return targetStart.difference(todayStart).inDays;
   }
 

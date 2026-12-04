@@ -53,6 +53,9 @@ class HistoryModel extends HiveObject {
   @HiveField(15)
   String? paymentMethod;
 
+  @HiveField(16)
+  String? periodKey;
+
   HistoryModel({
     required this.id,
     required this.period,
@@ -70,6 +73,7 @@ class HistoryModel extends HiveObject {
     this.netZakatableAmount,
     this.nisabThreshold,
     this.paymentMethod,
+    this.periodKey,
   });
 }
 

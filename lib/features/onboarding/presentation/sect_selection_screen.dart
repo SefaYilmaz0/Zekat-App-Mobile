@@ -35,8 +35,8 @@ class SectSelectionScreen extends ConsumerWidget {
         'title': 'Maliki',
         'icon': Icons.history_edu_rounded,
         'desc': isTr
-            ? 'Şafi mezhebi ile benzer hesaplama yöntemleri kullanılır.'
-            : 'Similar calculation methods as the Shafi\'i sect are used.',
+            ? 'Borçlar nakit, altın ve gümüş zekatından düşülür.'
+            : 'Debts are deducted from cash, gold and silver.',
       },
       {
         'id': Sect.hanbeli,
@@ -140,7 +140,7 @@ class SectSelectionScreen extends ConsumerWidget {
                                     ),
                                     child: Icon(
                                       sectData['icon'] as IconData,
-                                      color: isSelected ? Colors.white : Colors.grey.shade400,
+                                      color: isSelected ? Colors.white : Colors.grey.shade600,
                                     ),
                                   ),
                                   const SizedBox(height: 12),
@@ -167,7 +167,7 @@ class SectSelectionScreen extends ConsumerWidget {
                                   child: Text(
                                     isTr ? 'Yaygın' : 'Common',
                                     style: TextStyle(
-                                      fontSize: 10,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                       color: Theme.of(context).primaryColor,
                                     ),
@@ -243,7 +243,7 @@ class SectSelectionScreen extends ConsumerWidget {
                                   ? 'Türkiye\'de ve Diyanet uygulamasında Hanefi mezhebi esastır.'
                                   : 'Hanafi is the standard followed by Diyanet in Turkey.',
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w500,
                                 color: Theme.of(context).primaryColor,
                               ),

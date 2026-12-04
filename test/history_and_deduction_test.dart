@@ -76,8 +76,24 @@ void main() {
       expect(historyItem.netZakatableAmount, 80000.0);
       expect(historyItem.nisabThreshold, 549000.0);
       expect(historyItem.paymentMethod, 'cash_deduction');
+      expect(historyItem.periodKey, isNull);
       expect(historyItem.assets.length, 1);
       expect(historyItem.liabilities.length, 1);
+
+      final withPeriodKey = HistoryModel(
+        id: 987654321,
+        period: 'Zekat Ödemesi',
+        gregorian: 'Eylül 2026',
+        amount: 2000.0,
+        currency: 'TRY',
+        status: 'paid',
+        assetCount: 1,
+        date: '2026-09-16T10:00:00.000',
+        assets: assets,
+        liabilities: liabilities,
+        periodKey: 'havl-1448',
+      );
+      expect(withPeriodKey.periodKey, 'havl-1448');
     });
   });
 }

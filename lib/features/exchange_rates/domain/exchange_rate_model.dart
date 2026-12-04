@@ -19,21 +19,38 @@ class ExchangeRateModel {
   @HiveField(4)
   final DateTime lastUpdate;
 
+  @HiveField(5, defaultValue: 'unknown')
+  final String source;
+
+  @HiveField(6, defaultValue: false)
+  final bool isFallback;
+
   ExchangeRateModel({
     required this.currencyCode,
     required this.currencyName,
     required this.buyingPrice,
     required this.sellingPrice,
     required this.lastUpdate,
+    this.source = 'unknown',
+    this.isFallback = false,
   });
 
-  factory ExchangeRateModel.fromJson(Map<String, dynamic> json, String code, String name) {
+  factory ExchangeRateModel.fromJson(
+    Map<String, dynamic> json,
+    String code,
+    String name, {
+    String source = 'unknown',
+    bool isFallback = false,
+    DateTime? lastUpdate,
+  }) {
     return ExchangeRateModel(
       currencyCode: code,
       currencyName: name,
       buyingPrice: double.tryParse(json['alis']?.toString() ?? '0') ?? 0.0,
       sellingPrice: double.tryParse(json['satis']?.toString() ?? '0') ?? 0.0,
-      lastUpdate: DateTime.now(),
+      lastUpdate: lastUpdate ?? DateTime.now(),
+      source: source,
+      isFallback: isFallback,
     );
   }
 }

@@ -118,12 +118,17 @@ class AppPillGroup<T> extends StatelessWidget {
                       ),
                       if (opt.subtitle != null) ...[
                         const SizedBox(height: 2),
-                        Text(
-                          opt.subtitle!,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 9,
-                            color: isSelected ? AppColors.primaryDark : AppColors.textMuted,
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Text(
+                            opt.subtitle!,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isSelected ? AppColors.primaryDark : AppColors.textMuted,
+                            ),
                           ),
                         ),
                       ],
@@ -217,7 +222,7 @@ class AppLiveValuationCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   secondaryText!,
-                  style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
+                  style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
                 ),
               ],
             ],
