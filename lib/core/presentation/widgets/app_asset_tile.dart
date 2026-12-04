@@ -103,7 +103,7 @@ class AppAssetTile extends StatelessWidget {
                         Text(
                           asset.category.name.toUpperCase(),
                           style: const TextStyle(
-                            fontSize: 10,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: AppColors.textMuted,
                           ),
@@ -112,7 +112,7 @@ class AppAssetTile extends StatelessWidget {
                             asset.details?['isJewelry'] == true &&
                             sect != Sect.hanefi)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
                               color: isDark ? Colors.white12 : Colors.grey.shade200,
                               borderRadius: BorderRadius.circular(4),
@@ -120,15 +120,15 @@ class AppAssetTile extends StatelessWidget {
                             child: Text(
                               isTr ? 'MUAF' : 'EXEMPT',
                               style: TextStyle(
-                                fontSize: 8,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
-                                color: isDark ? Colors.white60 : Colors.grey.shade700,
+                                color: isDark ? Colors.white70 : Colors.grey.shade700,
                               ),
                             ),
                           ),
                         if (isDebt && asset.details?['isShortTerm'] == false)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
                               color: Colors.orange.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(4),
@@ -136,7 +136,7 @@ class AppAssetTile extends StatelessWidget {
                             child: Text(
                               isTr ? 'UZUN VADELİ' : 'LONG-TERM',
                               style: TextStyle(
-                                fontSize: 8,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: Colors.orange.shade800,
                               ),
@@ -185,7 +185,7 @@ class AppAssetTile extends StatelessWidget {
                           child: Icon(
                             Icons.edit_outlined,
                             size: 16,
-                            color: isDark ? Colors.white54 : Colors.grey.shade400,
+                            color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
                           ),
                         ),
                       ),

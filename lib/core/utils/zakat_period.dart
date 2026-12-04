@@ -165,7 +165,7 @@ String? validatePaymentAmount({
   required Language language,
 }) {
   final isTr = language == Language.tr;
-  final parsed = parseLocalizedNumber(input);
+  final parsed = parseLocalizedNumber(input, isTurkish: isTr);
   if (parsed == null || parsed <= 0) {
     return isTr
         ? "0'dan büyük geçerli bir tutar girin."

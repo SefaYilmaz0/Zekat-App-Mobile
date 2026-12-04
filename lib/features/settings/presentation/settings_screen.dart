@@ -156,15 +156,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF3A712).withValues(alpha: 0.1),
+                    color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.bookmark_border_rounded, color: Color(0xFFF3A712), size: 20),
+                  child: const Icon(Icons.bookmark_border_rounded, color: AppColors.primary, size: 20),
                 ),
                 title: Text(isTr ? 'Mezhep' : 'Sect', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 subtitle: Text(
                   isTr ? 'Ziynet muafiyeti ve borç kuralları' : 'Rules for jewelry exemption & debts',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                 ),
                 trailing: _buildSelectorPill<Sect>(
                   value: appState.sect,
@@ -191,12 +191,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.scale_rounded, color: Color(0xFFF3A712), size: 20),
+                  child: const Icon(Icons.scale_rounded, color: AppColors.primary, size: 20),
                 ),
                 title: Text(isTr ? 'Nisab Türü' : 'Nisab Type', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 subtitle: Text(
                   isTr ? 'Zenginlik asgari sınırı' : 'Minimum obligation threshold',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                 ),
                 trailing: _buildSelectorPill<NisabType>(
                   value: appState.nisabType,
@@ -230,12 +230,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.currency_exchange_rounded, color: Color(0xFFF3A712), size: 20),
+                  child: const Icon(Icons.currency_exchange_rounded, color: AppColors.primary, size: 20),
                 ),
                 title: Text(isTr ? 'Para Birimi' : 'Base Currency', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 subtitle: Text(
                   isTr ? 'Değerleme ve gösterim para birimi' : 'Display and valuation currency',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                 ),
                 trailing: _buildSelectorPill<AppCurrency>(
                   value: appState.currency,
@@ -271,12 +271,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.pin_outlined, color: Color(0xFFF3A712), size: 20),
+                  child: const Icon(Icons.pin_outlined, color: AppColors.primary, size: 20),
                 ),
                 title: Text(isTr ? 'Sayı Formatı' : 'Number Format', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 subtitle: Text(
                   isTr ? 'Basamak ayracı biçimi' : 'Thousand and decimal separator',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                 ),
                 trailing: _buildSelectorPill<String>(
                   value: currencyFormat,
@@ -307,12 +307,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.calendar_month_outlined, color: Color(0xFFF3A712), size: 20),
+                  child: const Icon(Icons.calendar_month_outlined, color: AppColors.primary, size: 20),
                 ),
                 title: Text(isTr ? 'Zekat Yıl Dönümü (Havl)' : 'Zakat Anniversary (Hawl)', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 subtitle: Text(
                   isTr ? 'Hicri takvim üzerinden yıllık takip' : 'Yearly tracking on Hijri calendar',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                 ),
                 trailing: InkWell(
                   onTap: () => _openZakatDateDialog(context, settingsBox, appState.language, zakatMonth, zakatDay),
@@ -364,7 +364,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.translate_rounded, color: Color(0xFFF3A712), size: 20),
+                  child: const Icon(Icons.translate_rounded, color: AppColors.primary, size: 20),
                 ),
                 title: Text(isTr ? 'Uygulama Dili' : 'Language', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 trailing: _buildSelectorPill<Language>(
@@ -399,7 +399,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 title: Text(isTr ? 'Karanlık Tema' : 'Dark Mode', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 subtitle: Text(
                   isTr ? 'Göz yormayan koyu renkler' : 'Comfortable low-light colors',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                 ),
                 value: appState.isDark,
                 activeThumbColor: AppColors.primary,
@@ -416,12 +416,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.notifications_active_outlined, color: Color(0xFFF3A712), size: 20),
+                  child: const Icon(Icons.notifications_active_outlined, color: AppColors.primary, size: 20),
                 ),
                 title: Text(isTr ? 'Zekat Hatırlatıcıları' : 'Zakat Reminders', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 subtitle: Text(
                   isTr ? 'Yıl dönümüne 30 gün, 7 gün ve gününde bildirim' : 'Notification at 30 days, 7 days and on anniversary',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                 ),
                 value: settingsBox.get('notifications_enabled', defaultValue: false) as bool,
                 activeThumbColor: AppColors.primary,
@@ -523,7 +523,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               if (isInitialRatesLoading)
                 const Padding(
                   padding: EdgeInsets.all(24),
-                  child: Center(child: CircularProgressIndicator(color: Color(0xFFF3A712))),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
                 )
               else ...[
                 _buildRateRow('GOLD', isTr ? 'Gram Altın (24K)' : 'Gold (24K)', Icons.grid_goldenratio_rounded, appState.language, appState, rates),
@@ -577,7 +577,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         isTr
                             ? 'Hiçbir finansal bilginiz sunuculara yüklenmez. Tüm hesaplamalar sadece cihazınızda saklanır.'
                             : 'No financial data is uploaded. Calculations and assets remain strictly on your device.',
-                        style: TextStyle(color: Colors.grey.shade500, fontSize: 11, height: 1.4),
+                        style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey.shade600, fontSize: 12, height: 1.4),
                       ),
                     ],
                   ),
@@ -674,12 +674,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const SizedBox(height: 8),
                 Text(
                   'ZekatApp v$_version',
-                  style: TextStyle(color: Colors.grey.shade500, fontSize: 12, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey.shade600, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   isTr ? 'Diyanet Fıkıh Standartları ile Uyumlu' : 'Aligned with Fiqh Standards',
-                  style: TextStyle(color: Colors.grey.shade400, fontSize: 11),
+                  style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey.shade600, fontSize: 12),
                 ),
               ],
             ),

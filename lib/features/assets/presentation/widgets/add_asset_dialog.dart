@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/domain/enums.dart';
 import '../../../../core/providers/app_state_provider.dart';
 import '../../../../core/presentation/widgets/app_bottom_sheet.dart';
+import '../../../../core/theme.dart';
 import '../../domain/asset_model.dart';
 import 'gold_asset_form.dart';
 import 'silver_asset_form.dart';
@@ -45,7 +46,7 @@ class _AddAssetDialogState extends ConsumerState<AddAssetDialog> {
         title: isTr ? 'Altın & Ziynet' : 'Gold & Jewelry',
         subtitle: isTr ? 'Gram, çeyrek, cumhuriyet ve ziynet takılar' : 'Gram, coins, jewelry & bullion',
         icon: Icons.grid_goldenratio_rounded,
-        iconColor: const Color(0xFFF3A712),
+        iconColor: AppColors.primary,
         bgColor: const Color(0xFFFEF3C7),
       ),
       (
@@ -119,13 +120,13 @@ class _AddAssetDialogState extends ConsumerState<AddAssetDialog> {
                 const SizedBox(height: 4),
                 Text(
                   isTr ? 'Hesaplamaya dahil edilecek türü seçin' : 'Select category to include in calculation',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                 ),
               ],
             ),
             IconButton(
               onPressed: () => Navigator.pop(context),
-              icon: Icon(Icons.close_rounded, color: Colors.grey.shade500),
+              icon: Icon(Icons.close_rounded, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
               tooltip: isTr ? 'Kapat' : 'Close',
             ),
           ],
@@ -179,14 +180,14 @@ class _AddAssetDialogState extends ConsumerState<AddAssetDialog> {
                             Text(
                               item.subtitle,
                               style: TextStyle(
-                                fontSize: 11,
-                                color: Colors.grey.shade500,
+                                fontSize: 12,
+                                color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      Icon(Icons.chevron_right_rounded, color: Colors.grey.shade400, size: 20),
+                      Icon(Icons.chevron_right_rounded, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600, size: 20),
                     ],
                   ),
                 ),

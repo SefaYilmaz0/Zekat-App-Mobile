@@ -60,7 +60,7 @@ class HistoryScreen extends ConsumerWidget {
       ),
       child: Text(
         label,
-        style: TextStyle(color: textColor, fontSize: 11, fontWeight: FontWeight.bold),
+        style: TextStyle(color: textColor, fontSize: 12, fontWeight: FontWeight.bold),
       ),
     );
   }
@@ -151,7 +151,7 @@ class HistoryScreen extends ConsumerWidget {
                   ),
 
                   // Mevcut Dönem Card
-                  Text(isTr ? 'MEVCUT DÖNEM' : 'CURRENT PERIOD', style: TextStyle(color: Colors.grey.shade500, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
+                  Text(isTr ? 'MEVCUT DÖNEM' : 'CURRENT PERIOD', style: TextStyle(color: appState.isDark ? Colors.grey.shade400 : Colors.grey.shade600, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.all(20),
@@ -172,7 +172,7 @@ class HistoryScreen extends ConsumerWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(isTr ? 'Dönem Zekatı' : 'Period Zakat', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Theme.of(context).textTheme.bodyLarge?.color)),
-                                  Text('${DateFormat('MMMM yyyy', isTr ? 'tr_TR' : 'en_US').format(now)} / ${HijriDateHelper.formatHijriMonthYear(now, appState.language)}', style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                                  Text('${DateFormat('MMMM yyyy', isTr ? 'tr_TR' : 'en_US').format(now)} / ${HijriDateHelper.formatHijriMonthYear(now, appState.language)}', style: TextStyle(color: appState.isDark ? Colors.grey.shade400 : Colors.grey.shade600, fontSize: 12)),
                                 ],
                               ),
                             ),
@@ -248,7 +248,7 @@ class HistoryScreen extends ConsumerWidget {
                               backgroundColor: Theme.of(context).primaryColor,
                               foregroundColor: Colors.white,
                               disabledBackgroundColor: appState.isDark ? Colors.grey.shade800 : Colors.grey.shade300,
-                              disabledForegroundColor: Colors.grey.shade500,
+                              disabledForegroundColor: appState.isDark ? Colors.grey.shade400 : Colors.grey.shade600,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                               padding: const EdgeInsets.symmetric(vertical: 16),
                               elevation: 0,
@@ -267,7 +267,7 @@ class HistoryScreen extends ConsumerWidget {
                   const SizedBox(height: 32),
 
                   // Arşiv Section
-                  Text(isTr ? 'ARŞİV' : 'ARCHIVE', style: TextStyle(color: Colors.grey.shade500, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
+                  Text(isTr ? 'ARŞİV' : 'ARCHIVE', style: TextStyle(color: appState.isDark ? Colors.grey.shade400 : Colors.grey.shade600, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
                   const SizedBox(height: 8),
 
                   if (items.isEmpty)
@@ -276,7 +276,7 @@ class HistoryScreen extends ConsumerWidget {
                       child: Center(
                         child: Text(
                           isTr ? 'Henüz geçmiş ödeme kaydı bulunmuyor.' : 'No history records found.',
-                          style: TextStyle(color: Colors.grey.shade500),
+                          style: TextStyle(color: appState.isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                         ),
                       ),
                     )
@@ -320,10 +320,10 @@ class HistoryScreen extends ConsumerWidget {
                                             Container(
                                               padding: const EdgeInsets.all(8),
                                               decoration: BoxDecoration(
-                                                color: const Color(0xFFF3A712).withValues(alpha: 0.1),
+                                                color: AppColors.primary.withValues(alpha: 0.1),
                                                 borderRadius: BorderRadius.circular(8),
                                               ),
-                                              child: const Icon(Icons.check_circle_rounded, color: Color(0xFFF3A712), size: 20),
+                                              child: const Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 20),
                                             ),
                                             const SizedBox(width: 12),
                                             Expanded(
@@ -335,7 +335,7 @@ class HistoryScreen extends ConsumerWidget {
                                                     item.hijriDate != null
                                                         ? '${item.gregorian} / ${item.hijriDate}'
                                                         : item.gregorian,
-                                                    style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                                                    style: TextStyle(color: appState.isDark ? Colors.grey.shade400 : Colors.grey.shade600, fontSize: 12),
                                                   ),
                                                 ],
                                               ),
@@ -348,7 +348,7 @@ class HistoryScreen extends ConsumerWidget {
                                         children: [
                                           Text('${_getCurrencySymbol(item.currency)}${formatCurrency(item.amount, appState.language)}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Theme.of(context).primaryColor)),
                                           const SizedBox(width: 4),
-                                          Icon(Icons.chevron_right_rounded, color: Colors.grey.shade400, size: 22),
+                                          Icon(Icons.chevron_right_rounded, color: appState.isDark ? Colors.grey.shade400 : Colors.grey.shade600, size: 22),
                                         ],
                                       ),
                                     ],
@@ -358,7 +358,7 @@ class HistoryScreen extends ConsumerWidget {
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
                                       Text('${item.assetCount} ${isTr ? "Varlık Kalemi" : "Asset Items"}', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
-                                      Text(DateFormat('dd/MM/yyyy').format(DateTime.parse(item.date)), style: TextStyle(color: Colors.grey.shade400, fontSize: 12)),
+                                      Text(DateFormat('dd/MM/yyyy').format(DateTime.parse(item.date)), style: TextStyle(color: appState.isDark ? Colors.grey.shade400 : Colors.grey.shade600, fontSize: 12)),
                                     ],
                                   )
                                 ],

@@ -8,6 +8,9 @@ class CalculationResult {
   final double wealthZakat;
   final double agricultureZakat;
   final double livestockZakat;
+  final double zakatableAssets;
+  final double deductedDebts;
+  final double exemptJewelry;
   final double goldRate;
   final double silverRate;
   final double conversionRate;
@@ -22,6 +25,9 @@ class CalculationResult {
     this.wealthZakat = 0.0,
     this.agricultureZakat = 0.0,
     this.livestockZakat = 0.0,
+    this.zakatableAssets = 0.0,
+    this.deductedDebts = 0.0,
+    this.exemptJewelry = 0.0,
     required this.goldRate,
     required this.silverRate,
     required this.conversionRate,
@@ -38,6 +44,9 @@ class CalculationResult {
       wealthZakat: 0,
       agricultureZakat: 0,
       livestockZakat: 0,
+      zakatableAssets: 0,
+      deductedDebts: 0,
+      exemptJewelry: 0,
       goldRate: 0,
       silverRate: 0,
       conversionRate: 1.0,

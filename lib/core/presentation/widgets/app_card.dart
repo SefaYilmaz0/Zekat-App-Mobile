@@ -76,7 +76,7 @@ class AppSectionHeader extends StatelessWidget {
         title.toUpperCase(),
         style: const TextStyle(
           color: AppColors.textMuted,
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: FontWeight.bold,
           letterSpacing: 1.2,
         ),

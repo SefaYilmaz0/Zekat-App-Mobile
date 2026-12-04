@@ -75,8 +75,13 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
   @override
   void initState() {
     super.initState();
+    final isTr = widget.appState.language == Language.tr;
     _amountController = TextEditingController(
-      text: formatForInput(widget.remainingAmount),
+      text: formatForInput(
+        widget.remainingAmount,
+        isTurkish: isTr,
+        groupThousands: true,
+      ),
     );
     final cashAssets = _getCashAssets();
     if (cashAssets.isNotEmpty) {
@@ -99,7 +104,8 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
   }
 
   double _activeInputAmount() {
-    final parsed = parseLocalizedNumber(_amountController.text);
+    final isTr = widget.appState.language == Language.tr;
+    final parsed = parseLocalizedNumber(_amountController.text, isTurkish: isTr);
     return (parsed != null && parsed > 0) ? parsed : 0.0;
   }
 
@@ -127,7 +133,8 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
 
   Future<void> _processPayment() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    final parsed = parseLocalizedNumber(_amountController.text);
+    final isTr = widget.appState.language == Language.tr;
+    final parsed = parseLocalizedNumber(_amountController.text, isTurkish: isTr);
     if (parsed == null || parsed <= 0 || parsed > widget.remainingAmount + 1e-6) {
       return;
     }
@@ -137,7 +144,6 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
     setState(() => _isProcessing = true);
 
     try {
-      final isTr = widget.appState.language == Language.tr;
       final assetsBox = Hive.box<AssetModel>('assets');
       final allCurrentAssets = assetsBox.values.toList();
       final calc = widget.calculationResult;
@@ -293,10 +299,10 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF3A712).withValues(alpha: 0.15),
+                      color: AppColors.primary.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.payments_rounded, color: Color(0xFFF3A712), size: 24),
+                    child: const Icon(Icons.payments_rounded, color: AppColors.primary, size: 24),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -314,7 +320,7 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
                         const SizedBox(height: 2),
                         Text(
                           isTr ? 'Ödeme tutarını girin ve yöntemi seçin' : 'Enter payment amount and select method',
-                          style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                          style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                         ),
                       ],
                     ),
@@ -355,14 +361,14 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
                         const SizedBox(height: 4),
                         Text(
                           DateFormat('MMMM yyyy', isTr ? 'tr_TR' : 'en_US').format(DateTime.now()),
-                          style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 11),
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 12),
                         ),
                       ],
                     ),
                     Text(
                       '$sym${formatCurrency(widget.remainingAmount, widget.appState.language)}',
                       style: const TextStyle(
-                        color: Color(0xFFF3A712),
+                        color: AppColors.primary,
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
                       ),
@@ -376,6 +382,7 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
               TextFormField(
                 controller: _amountController,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [ThousandsSeparatorInputFormatter(isTurkish: isTr)],
                 autovalidateMode: AutovalidateMode.onUserInteraction,
                 onChanged: (_) => setState(() {}),
                 decoration: AppFormControls.inputDecoration(
@@ -394,8 +401,8 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
               Text(
                 isTr ? 'DÜŞÜM YÖNTEMİ' : 'DEDUCTION METHOD',
                 style: TextStyle(
-                  color: Colors.grey.shade500,
-                  fontSize: 11,
+                  color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                  fontSize: 12,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 1.1,
                 ),
@@ -419,7 +426,7 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(
                               isTr ? 'Kayıtlı nakit varlığınız bulunmamaktadır.' : 'No cash assets available.',
-                              style: TextStyle(color: Colors.orange.shade400, fontSize: 11),
+                              style: TextStyle(color: Colors.orange.shade600, fontSize: 12),
                             ),
                           )
                         : null),
@@ -462,7 +469,7 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
                     child: ElevatedButton(
                       onPressed: _isProcessing ? null : _processPayment,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFF3A712),
+                        backgroundColor: AppColors.primary,
                         foregroundColor: Colors.black87,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -551,12 +558,12 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: isSelected
-                ? const Color(0xFFF3A712).withValues(alpha: isDark ? 0.12 : 0.08)
+                ? AppColors.primary.withValues(alpha: isDark ? 0.12 : 0.08)
                 : (isDark ? AppTheme.surfaceDark : AppTheme.surfaceLight),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: isSelected
-                  ? const Color(0xFFF3A712)
+                  ? AppColors.primary
                   : (isDark ? Colors.white10 : Colors.grey.shade200),
               width: isSelected ? 1.5 : 1,
             ),
@@ -568,7 +575,9 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
                 children: [
                   Icon(
                     icon,
-                    color: isSelected ? const Color(0xFFF3A712) : Colors.grey.shade500,
+                    color: isSelected
+                        ? AppColors.primary
+                        : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                     size: 20,
                   ),
                   const SizedBox(width: 12),
@@ -587,7 +596,11 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
                         const SizedBox(height: 2),
                         Text(
                           subtitle,
-                          style: TextStyle(fontSize: 11, color: Colors.grey.shade500, height: 1.3),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                            height: 1.3,
+                          ),
                         ),
                       ],
                     ),
@@ -598,7 +611,9 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: isSelected ? const Color(0xFFF3A712) : Colors.grey.shade400,
+                        color: isSelected
+                            ? AppColors.primary
+                            : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                         width: 2,
                       ),
                     ),
@@ -609,7 +624,7 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
                               height: 10,
                               decoration: const BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: Color(0xFFF3A712),
+                                color: AppColors.primary,
                               ),
                             ),
                           )

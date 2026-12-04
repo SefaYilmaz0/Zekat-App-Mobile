@@ -196,5 +196,5 @@ Bu doküman, yeni bir oturumun önceki konuşma geçmişine ihtiyaç duymadan pl
 | Faz 2 | Kur Şeffaflığı | ✅ Tamamlandı (`faz-2-kur`) |
 | Faz 3 | Ödeme Akışı | ✅ Tamamlandı (`faz-3-odeme`) |
 | Faz 4 | Havl ve Hatırlatıcılar | ✅ Tamamlandı (`faz-4-havl`) |
-| Faz 5 | UX Sadeleştirme ve Erişilebilirlik | ⬜ Bekliyor |
+| Faz 5 | UX Sadeleştirme ve Erişilebilirlik | ✅ Tamamlandı (`faz-5-ux`) |
 | Faz 6 | Kapsam ve Güven | ⬜ Bekliyor |

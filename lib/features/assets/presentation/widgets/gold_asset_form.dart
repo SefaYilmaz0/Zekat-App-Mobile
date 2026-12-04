@@ -33,11 +33,14 @@ class _GoldAssetFormState extends ConsumerState<GoldAssetForm> {
   void initState() {
     super.initState();
     if (widget.existingAsset != null) {
+      final isTr = ref.read(appStateProvider).language == Language.tr;
       _goldType = widget.existingAsset!.details?['goldType'] ?? 'Gram';
       _purity = widget.existingAsset!.details?['purity'] ?? '24';
       final rawQty = widget.existingAsset!.details?['quantity']?.toString() ?? '';
       final parsedQty = double.tryParse(rawQty);
-      _goldQuantityController.text = parsedQty != null ? formatForInput(parsedQty) : rawQty;
+      _goldQuantityController.text = parsedQty != null
+          ? formatForInput(parsedQty, isTurkish: isTr, groupThousands: true)
+          : rawQty;
       _isJewelry = widget.existingAsset!.details?['isJewelry'] ?? false;
     }
   }
@@ -98,7 +101,7 @@ class _GoldAssetFormState extends ConsumerState<GoldAssetForm> {
     }
 
     final unitPriceTRY = getUnitGoldPrice();
-    final quantity = parseLocalizedNumber(_goldQuantityController.text) ?? 0.0;
+    final quantity = parseLocalizedNumber(_goldQuantityController.text, isTurkish: isTr) ?? 0.0;
     final totalValueTRY = quantity * unitPriceTRY;
 
     final unitPriceConverted = unitPriceTRY / conversionRate;
@@ -121,7 +124,7 @@ class _GoldAssetFormState extends ConsumerState<GoldAssetForm> {
             ],
           ),
           const SizedBox(height: 16),
-          Text(isTr ? 'ALTIN TÜRÜ' : 'GOLD TYPE', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
+          Text(isTr ? 'ALTIN TÜRÜ' : 'GOLD TYPE', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -147,7 +150,7 @@ class _GoldAssetFormState extends ConsumerState<GoldAssetForm> {
           ),
           if (_goldType == 'Gram') ...[
             const SizedBox(height: 16),
-            Text(isTr ? 'AYAR (SAFLIK DERECESİ)' : 'PURITY (CARAT)', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
+            Text(isTr ? 'AYAR (SAFLIK DERECESİ)' : 'PURITY (CARAT)', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
             const SizedBox(height: 8),
             AppPillGroup<String>(
               selectedValue: _purity,
@@ -169,11 +172,12 @@ class _GoldAssetFormState extends ConsumerState<GoldAssetForm> {
               suffixText: _goldType == 'Gram' ? 'gr' : (isTr ? 'adet' : 'pcs'),
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [ThousandsSeparatorInputFormatter(isTurkish: isTr)],
             onChanged: (val) => setState(() {}),
             validator: (val) {
-              final parsed = parseLocalizedNumber(val ?? '');
+              final parsed = parseLocalizedNumber(val ?? '', isTurkish: isTr);
               if (parsed == null || parsed <= 0) {
-                return isTr ? 'Geçerli bir sayı girin (örn. 1250,50)' : 'Enter a valid number (e.g. 1250.50)';
+                return isTr ? 'Geçerli bir sayı girin (örn. 1.250,50)' : 'Enter a valid number (e.g. 1,250.50)';
               }
               return null;
             },
@@ -189,7 +193,7 @@ class _GoldAssetFormState extends ConsumerState<GoldAssetForm> {
                   : (isTr
                       ? 'Seçili mezhebe göre kişisel takılar zekattan muaftır.'
                       : 'According to the selected sect, personal jewelry is exempt from Zakat.'),
-              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
             ),
             value: _isJewelry,
             onChanged: (val) {

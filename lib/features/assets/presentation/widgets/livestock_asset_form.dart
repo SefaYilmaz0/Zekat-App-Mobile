@@ -33,10 +33,13 @@ class _LivestockAssetFormState extends ConsumerState<LivestockAssetForm> {
   void initState() {
     super.initState();
     if (widget.existingAsset != null) {
+      final isTr = ref.read(appStateProvider).language == Language.tr;
       _livestockType = widget.existingAsset!.details?['livestockType'] ?? 'Koyun/Keçi';
       final rawQty = widget.existingAsset!.details?['quantity']?.toString() ?? '';
       final parsedQty = double.tryParse(rawQty);
-      _livestockQuantityController.text = parsedQty != null ? formatForInput(parsedQty) : rawQty;
+      _livestockQuantityController.text = parsedQty != null
+          ? formatForInput(parsedQty, isTurkish: isTr, groupThousands: true)
+          : rawQty;
       _isTrade = widget.existingAsset!.details?['isTrade'] == 'true';
     }
   }
@@ -59,12 +62,16 @@ class _LivestockAssetFormState extends ConsumerState<LivestockAssetForm> {
 
     if (widget.existingAsset != null && !_isInitialized && rates.isNotEmpty) {
       final storedUnitPrice = double.tryParse(widget.existingAsset!.details?['unitPrice'] ?? '') ?? 0.0;
-      _livestockUnitPriceController.text = formatForInput(storedUnitPrice / conversionRate);
+      _livestockUnitPriceController.text = formatForInput(
+        storedUnitPrice / conversionRate,
+        isTurkish: isTr,
+        groupThousands: true,
+      );
       _isInitialized = true;
     }
 
-    final quantity = parseLocalizedNumber(_livestockQuantityController.text) ?? 0.0;
-    final unitPriceConverted = parseLocalizedNumber(_livestockUnitPriceController.text) ?? 0.0;
+    final quantity = parseLocalizedNumber(_livestockQuantityController.text, isTurkish: isTr) ?? 0.0;
+    final unitPriceConverted = parseLocalizedNumber(_livestockUnitPriceController.text, isTurkish: isTr) ?? 0.0;
     final totalValueConverted = quantity * unitPriceConverted;
     final totalValueTRY = totalValueConverted * conversionRate;
 
@@ -91,7 +98,7 @@ class _LivestockAssetFormState extends ConsumerState<LivestockAssetForm> {
             ],
           ),
           const SizedBox(height: 16),
-          Text(isTr ? 'HAYVAN TÜRÜ' : 'LIVESTOCK TYPE', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
+          Text(isTr ? 'HAYVAN TÜRÜ' : 'LIVESTOCK TYPE', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
           const SizedBox(height: 8),
           AppPillGroup<String>(
             selectedValue: _livestockType,
@@ -99,7 +106,7 @@ class _LivestockAssetFormState extends ConsumerState<LivestockAssetForm> {
             onSelected: (val) => setState(() => _livestockType = val),
           ),
           const SizedBox(height: 16),
-          Text(isTr ? 'YETİŞTİRME AMACI' : 'PURPOSE', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
+          Text(isTr ? 'YETİŞTİRME AMACI' : 'PURPOSE', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
           const SizedBox(height: 8),
           AppPillGroup<bool>(
             selectedValue: _isTrade,
@@ -126,9 +133,15 @@ class _LivestockAssetFormState extends ConsumerState<LivestockAssetForm> {
               suffixText: isTr ? 'adet' : 'pcs',
             ),
             keyboardType: TextInputType.number,
+            inputFormatters: [
+              ThousandsSeparatorInputFormatter(
+                isTurkish: isTr,
+                allowDecimal: false,
+              ),
+            ],
             onChanged: (val) => setState(() {}),
             validator: (val) {
-              final parsed = parseLocalizedNumber(val ?? '');
+              final parsed = parseLocalizedNumber(val ?? '', isTurkish: isTr);
               if (parsed == null || parsed <= 0 || parsed != parsed.truncateToDouble()) {
                 return isTr ? 'Geçerli bir tam sayı girin (örn. 40)' : 'Enter a valid whole number (e.g. 40)';
               }
@@ -144,11 +157,12 @@ class _LivestockAssetFormState extends ConsumerState<LivestockAssetForm> {
               suffixText: currencySymbol,
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [ThousandsSeparatorInputFormatter(isTurkish: isTr)],
             onChanged: (val) => setState(() {}),
             validator: (val) {
-              final parsed = parseLocalizedNumber(val ?? '');
+              final parsed = parseLocalizedNumber(val ?? '', isTurkish: isTr);
               if (parsed == null || parsed <= 0) {
-                return isTr ? 'Geçerli bir sayı girin (örn. 1250,50)' : 'Enter a valid number (e.g. 1250.50)';
+                return isTr ? 'Geçerli bir sayı girin (örn. 1.250,50)' : 'Enter a valid number (e.g. 1,250.50)';
               }
               return null;
             },
@@ -161,7 +175,7 @@ class _LivestockAssetFormState extends ConsumerState<LivestockAssetForm> {
               const SizedBox(width: 4),
               Text(
                 isTr ? '2026 Piyasa Tahminleri:' : '2026 Market Estimates:',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.grey.shade600),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade600),
               ),
             ],
           ),
@@ -188,7 +202,7 @@ class _LivestockAssetFormState extends ConsumerState<LivestockAssetForm> {
                   avatar: const Icon(Icons.touch_app_outlined, size: 13, color: AppColors.primary),
                   label: Text(
                     formattedValue,
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                   backgroundColor: AppColors.primary.withValues(alpha: 0.08),
                   side: BorderSide(color: AppColors.primary.withValues(alpha: 0.3)),
@@ -197,7 +211,11 @@ class _LivestockAssetFormState extends ConsumerState<LivestockAssetForm> {
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   onPressed: () {
                     setState(() {
-                      _livestockUnitPriceController.text = formatForInput(convertedPreset.roundToDouble());
+                      _livestockUnitPriceController.text = formatForInput(
+                        convertedPreset.roundToDouble(),
+                        isTurkish: isTr,
+                        groupThousands: true,
+                      );
                     });
                   },
                 );

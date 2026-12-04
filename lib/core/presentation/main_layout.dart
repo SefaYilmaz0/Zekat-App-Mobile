@@ -135,7 +135,9 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
 
     Widget buildNavItem(int index, IconData icon, String label) {
       final isSelected = _currentIndex == index;
-      final color = isSelected ? Theme.of(context).primaryColor : Colors.grey.shade500;
+      final color = isSelected
+          ? Theme.of(context).primaryColor
+          : (appState.isDark ? Colors.grey.shade400 : Colors.grey.shade600);
       return Expanded(
         child: InkWell(
           onTap: () {
@@ -146,14 +148,14 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
             );
           },
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.symmetric(vertical: 6),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, color: color, size: 26),
+                Icon(icon, color: color, size: 24),
                 const SizedBox(height: 2),
-                Text(label, style: TextStyle(color: color, fontSize: 11, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500)),
+                Text(label, style: TextStyle(color: color, fontSize: 12, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500)),
               ],
             ),
           ),

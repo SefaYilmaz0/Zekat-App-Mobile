@@ -24,6 +24,7 @@ class ZakatCalculatorService {
     double agricultureZakat = 0;
     double saimeLivestockZakat = 0;
     double totalDisplayAssets = 0;
+    double exemptJewelry = 0;
 
     for (var asset in assets) {
       // Varlığın o anki canlı piyasa kurlarıyla dinamik TRY değeri
@@ -83,6 +84,7 @@ class ZakatCalculatorService {
         if ((asset.category == AssetCategory.gold || asset.category == AssetCategory.silver) &&
             asset.details?['isJewelry'] == true &&
             appState.sect != Sect.hanefi) {
+          exemptJewelry += assetValueTRY;
           continue;
         }
 
@@ -92,10 +94,8 @@ class ZakatCalculatorService {
 
     // Fıkıh kuralı: Hanefi, Maliki ve Hanbeli mezheplerinde borçlar nakit/altın/gümüş nisap hesabından düşülür.
     // Şafii mezhebinde ise elde mevcut zekata tabi varlıklardan borç düşülmez.
-    double netZakatableAmount = totalZakatableAssets;
-    if (appState.sect != Sect.safi) {
-      netZakatableAmount = totalZakatableAssets - deductibleDebts;
-    }
+    final appliedDeductedDebts = appState.sect != Sect.safi ? deductibleDebts : 0.0;
+    double netZakatableAmount = totalZakatableAssets - appliedDeductedDebts;
 
     if (netZakatableAmount < 0) {
       netZakatableAmount = 0;
@@ -130,6 +130,9 @@ class ZakatCalculatorService {
       wealthZakat: wealthZakat / conversionRate,
       agricultureZakat: agricultureZakat / conversionRate,
       livestockZakat: saimeLivestockZakat / conversionRate,
+      zakatableAssets: totalZakatableAssets / conversionRate,
+      deductedDebts: appliedDeductedDebts / conversionRate,
+      exemptJewelry: exemptJewelry / conversionRate,
       goldRate: effectiveGoldRate / conversionRate,
       silverRate: effectiveSilverRate / conversionRate,
       conversionRate: conversionRate,

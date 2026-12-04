@@ -32,10 +32,13 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
   void initState() {
     super.initState();
     if (widget.existingAsset != null) {
+      final isTr = ref.read(appStateProvider).language == Language.tr;
       _currency = widget.existingAsset!.details?['currency'] ?? 'TRY';
       final rawAmount = widget.existingAsset!.details?['originalAmount']?.toString() ?? '';
       final parsedAmount = double.tryParse(rawAmount);
-      _cashAmountController.text = parsedAmount != null ? formatForInput(parsedAmount) : rawAmount;
+      _cashAmountController.text = parsedAmount != null
+          ? formatForInput(parsedAmount, isTurkish: isTr, groupThousands: true)
+          : rawAmount;
       _isShortTerm = widget.existingAsset!.details?['isShortTerm'] != false;
     }
   }
@@ -56,7 +59,7 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
     final conversionRate = CurrencyConstants.getConversionRate(appState.currency, rates);
     final currentRate = CurrencyConstants.getCurrencyToTryRate(_currency, rates);
 
-    final amount = parseLocalizedNumber(_cashAmountController.text) ?? 0.0;
+    final amount = parseLocalizedNumber(_cashAmountController.text, isTurkish: isTr) ?? 0.0;
     final totalValueTRY = amount * currentRate;
     final totalValueConverted = totalValueTRY / conversionRate;
 
@@ -91,7 +94,7 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
             ],
           ),
           const SizedBox(height: 16),
-          Text(isTr ? 'PARA BİRİMİ' : 'CURRENCY', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
+          Text(isTr ? 'PARA BİRİMİ' : 'CURRENCY', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
           const SizedBox(height: 8),
           AppPillGroup<String>(
             selectedValue: _currency,
@@ -111,18 +114,19 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
               suffixText: _currency,
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [ThousandsSeparatorInputFormatter(isTurkish: isTr)],
             onChanged: (val) => setState(() {}),
             validator: (val) {
-              final parsed = parseLocalizedNumber(val ?? '');
+              final parsed = parseLocalizedNumber(val ?? '', isTurkish: isTr);
               if (parsed == null || parsed <= 0) {
-                return isTr ? 'Geçerli bir sayı girin (örn. 1250,50)' : 'Enter a valid number (e.g. 1250.50)';
+                return isTr ? 'Geçerli bir sayı girin (örn. 1.250,50)' : 'Enter a valid number (e.g. 1,250.50)';
               }
               return null;
             },
           ),
           if (widget.category == AssetCategory.debt) ...[
             const SizedBox(height: 16),
-            Text(isTr ? 'BORÇ VADESİ' : 'DEBT TERM', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
+            Text(isTr ? 'BORÇ VADESİ' : 'DEBT TERM', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
             const SizedBox(height: 8),
             AppPillGroup<bool>(
               selectedValue: _isShortTerm,
@@ -149,7 +153,7 @@ class _CashAssetFormState extends ConsumerState<CashAssetForm> {
                   : (_isShortTerm
                       ? 'Debts due within 1 year are deducted from the nisab in Hanafi and Hanbali schools.'
                       : 'According to fiqh, long-term installments beyond the current year are not deducted.'),
-              style: const TextStyle(fontSize: 10, color: AppColors.textMuted, height: 1.3),
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted, height: 1.3),
             ),
           ],
           const SizedBox(height: 16),

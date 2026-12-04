@@ -33,6 +33,7 @@ class _AgricultureAssetFormState extends ConsumerState<AgricultureAssetForm> {
   void initState() {
     super.initState();
     if (widget.existingAsset != null) {
+      final isTr = ref.read(appStateProvider).language == Language.tr;
       String storedName = widget.existingAsset!.name;
       storedName = storedName
           .replaceAll(' (Tarım)', '')
@@ -42,7 +43,9 @@ class _AgricultureAssetFormState extends ConsumerState<AgricultureAssetForm> {
       final rawKg = widget.existingAsset!.details?['quantityKg']?.toString();
       if (rawKg != null && rawKg.isNotEmpty) {
         final parsedKg = double.tryParse(rawKg);
-        _agricultureKgController.text = parsedKg != null ? formatForInput(parsedKg) : rawKg;
+        _agricultureKgController.text = parsedKg != null
+            ? formatForInput(parsedKg, isTurkish: isTr, groupThousands: true)
+            : rawKg;
       }
     }
   }
@@ -66,11 +69,15 @@ class _AgricultureAssetFormState extends ConsumerState<AgricultureAssetForm> {
 
     if (widget.existingAsset != null && !_isInitialized && rates.isNotEmpty) {
       final storedValue = widget.existingAsset!.value;
-      _agricultureValueController.text = formatForInput(storedValue / conversionRate);
+      _agricultureValueController.text = formatForInput(
+        storedValue / conversionRate,
+        isTurkish: isTr,
+        groupThousands: true,
+      );
       _isInitialized = true;
     }
 
-    final amountConverted = parseLocalizedNumber(_agricultureValueController.text) ?? 0.0;
+    final amountConverted = parseLocalizedNumber(_agricultureValueController.text, isTurkish: isTr) ?? 0.0;
     final amountTRY = amountConverted * conversionRate;
     final ratePercent = _irrigationType == 'natural' ? '10% (Öşür)' : '5% (Yapay/Sulama)';
 
@@ -102,7 +109,7 @@ class _AgricultureAssetFormState extends ConsumerState<AgricultureAssetForm> {
             validator: (val) => val == null || val.isEmpty ? (isTr ? 'Lütfen bir ürün adı girin' : 'Please enter a product name') : null,
           ),
           const SizedBox(height: 16),
-          Text(isTr ? 'SULAMA YÖNTEMİ' : 'IRRIGATION TYPE', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
+          Text(isTr ? 'SULAMA YÖNTEMİ' : 'IRRIGATION TYPE', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
           const SizedBox(height: 8),
           AppPillGroup<String>(
             selectedValue: _irrigationType,
@@ -129,11 +136,12 @@ class _AgricultureAssetFormState extends ConsumerState<AgricultureAssetForm> {
               suffixText: currencySymbol,
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [ThousandsSeparatorInputFormatter(isTurkish: isTr)],
             onChanged: (val) => setState(() {}),
             validator: (val) {
-              final parsed = parseLocalizedNumber(val ?? '');
+              final parsed = parseLocalizedNumber(val ?? '', isTurkish: isTr);
               if (parsed == null || parsed <= 0) {
-                return isTr ? 'Geçerli bir sayı girin (örn. 1250,50)' : 'Enter a valid number (e.g. 1250.50)';
+                return isTr ? 'Geçerli bir sayı girin (örn. 1.250,50)' : 'Enter a valid number (e.g. 1,250.50)';
               }
               return null;
             },
@@ -147,12 +155,13 @@ class _AgricultureAssetFormState extends ConsumerState<AgricultureAssetForm> {
               suffixText: 'kg',
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [ThousandsSeparatorInputFormatter(isTurkish: isTr)],
             onChanged: (val) => setState(() {}),
             validator: (val) {
               if (val == null || val.trim().isEmpty) return null;
-              final parsed = parseLocalizedNumber(val);
+              final parsed = parseLocalizedNumber(val, isTurkish: isTr);
               if (parsed == null || parsed <= 0) {
-                return isTr ? 'Geçerli bir sayı girin (örn. 1250,50)' : 'Enter a valid number (e.g. 1250.50)';
+                return isTr ? 'Geçerli bir sayı girin (örn. 1.250,50)' : 'Enter a valid number (e.g. 1,250.50)';
               }
               return null;
             },
@@ -163,7 +172,7 @@ class _AgricultureAssetFormState extends ConsumerState<AgricultureAssetForm> {
               isTr
                   ? 'Hanefi dışı mezheplerde 653 kg (5 vesk) altındaki mahsulden öşür alınmaz.'
                   : 'In non-Hanafi schools, crops under 653 kg (5 wasq) are exempt from Ushr.',
-              style: const TextStyle(fontSize: 11, color: AppColors.textMuted, height: 1.3),
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted, height: 1.3),
             ),
           ],
           const SizedBox(height: 16),
@@ -183,7 +192,7 @@ class _AgricultureAssetFormState extends ConsumerState<AgricultureAssetForm> {
               ElevatedButton(
                 onPressed: () {
                   if (_formKey.currentState!.validate()) {
-                    final quantityKg = parseLocalizedNumber(_agricultureKgController.text);
+                    final quantityKg = parseLocalizedNumber(_agricultureKgController.text, isTurkish: isTr);
                     final asset = AssetModel(
                       id: widget.existingAsset?.id ?? const Uuid().v4(),
                       name: '${_agricultureNameController.text} ${isTr ? "(Tarım)" : "(Agriculture)"}',

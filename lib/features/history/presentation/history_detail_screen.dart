@@ -51,7 +51,7 @@ class HistoryDetailScreen extends ConsumerWidget {
   Color _getCategoryColor(AssetCategory category) {
     switch (category) {
       case AssetCategory.gold:
-        return const Color(0xFFF3A712);
+        return AppColors.primary;
       case AssetCategory.silver:
         return Colors.blueGrey;
       case AssetCategory.cash:
@@ -134,7 +134,7 @@ class HistoryDetailScreen extends ConsumerWidget {
       default:
         label = isTr ? 'Ödeme Kaydı' : 'Payment Record';
         icon = Icons.check_circle_rounded;
-        color = const Color(0xFFF3A712);
+        color = AppColors.primary;
     }
 
     return Container(
@@ -151,7 +151,7 @@ class HistoryDetailScreen extends ConsumerWidget {
           const SizedBox(width: 6),
           Text(
             label,
-            style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold),
+            style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.bold),
           ),
         ],
       ),
@@ -312,7 +312,7 @@ class HistoryDetailScreen extends ConsumerWidget {
                               isTr ? 'ÖDENDİ' : 'PAID',
                               style: const TextStyle(
                                 color: Color(0xFF10B981),
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 letterSpacing: 0.8,
                               ),
@@ -322,7 +322,7 @@ class HistoryDetailScreen extends ConsumerWidget {
                       ),
                       Text(
                         DateFormat('dd MMMM yyyy, HH:mm', isTr ? 'tr_TR' : 'en_US').format(recordDate),
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 11),
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12),
                       ),
                     ],
                   ),
@@ -373,8 +373,8 @@ class HistoryDetailScreen extends ConsumerWidget {
             Text(
               isTr ? 'ÖDEME ANINDAKİ FİNANSAL DURUM' : 'FINANCIAL OVERVIEW AT PAYMENT',
               style: TextStyle(
-                color: Colors.grey.shade500,
-                fontSize: 11,
+                color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                fontSize: 12,
                 fontWeight: FontWeight.bold,
                 letterSpacing: 1.1,
               ),
@@ -416,7 +416,7 @@ class HistoryDetailScreen extends ConsumerWidget {
                     '$sym${formatCurrency(netMatrahVal, appState.language, decimalDigits: 0)}',
                     context,
                     isBold: true,
-                    color: const Color(0xFFF3A712),
+                    color: AppColors.primary,
                   ),
                   if (historyItem.nisabThreshold != null && historyItem.nisabThreshold! > 0) ...[
                     const Divider(height: 16),
@@ -439,8 +439,8 @@ class HistoryDetailScreen extends ConsumerWidget {
                 Text(
                   isTr ? 'O GÜNKÜ VARLIKLAR' : 'ASSETS AT CALCULATION',
                   style: TextStyle(
-                    color: Colors.grey.shade500,
-                    fontSize: 11,
+                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 1.1,
                   ),
@@ -448,14 +448,14 @@ class HistoryDetailScreen extends ConsumerWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF3A712).withValues(alpha: 0.15),
+                    color: AppColors.primary.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     '${assetsList.length} ${isTr ? "Kalem" : "Items"}',
                     style: const TextStyle(
-                      color: Color(0xFFF3A712),
-                      fontSize: 11,
+                      color: AppColors.primary,
+                      fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -475,7 +475,7 @@ class HistoryDetailScreen extends ConsumerWidget {
                 child: Center(
                   child: Text(
                     isTr ? 'Kayıtlı varlık bulunmuyor.' : 'No assets recorded.',
-                    style: TextStyle(color: Colors.grey.shade500),
+                    style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                   ),
                 ),
               )
@@ -537,7 +537,7 @@ class HistoryDetailScreen extends ConsumerWidget {
                                   const SizedBox(height: 2),
                                   Text(
                                     subtitle,
-                                    style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
+                                    style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey.shade600, fontSize: 12),
                                   ),
                                 ],
                               ],
@@ -567,8 +567,8 @@ class HistoryDetailScreen extends ConsumerWidget {
                   Text(
                     isTr ? 'O GÜNKÜ BORÇLAR' : 'DEBTS AT CALCULATION',
                     style: TextStyle(
-                      color: Colors.grey.shade500,
-                      fontSize: 11,
+                      color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                      fontSize: 12,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 1.1,
                     ),
@@ -583,7 +583,7 @@ class HistoryDetailScreen extends ConsumerWidget {
                       '${debtsList.length} ${isTr ? "Borç" : "Debts"}',
                       style: const TextStyle(
                         color: AppColors.debtRed,
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -647,7 +647,7 @@ class HistoryDetailScreen extends ConsumerWidget {
                                   const SizedBox(height: 2),
                                   Text(
                                     subtitle,
-                                    style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
+                                    style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey.shade600, fontSize: 12),
                                   ),
                                 ],
                               ],
@@ -674,14 +674,14 @@ class HistoryDetailScreen extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFF3A712).withValues(alpha: isDark ? 0.1 : 0.06),
+                color: AppColors.primary.withValues(alpha: isDark ? 0.1 : 0.06),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFF3A712).withValues(alpha: 0.2)),
+                border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.info_outline_rounded, color: Color(0xFFF3A712), size: 18),
+                  const Icon(Icons.info_outline_rounded, color: AppColors.primary, size: 18),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -689,7 +689,7 @@ class HistoryDetailScreen extends ConsumerWidget {
                           ? 'Bu ekran, ${DateFormat('dd MMMM yyyy').format(recordDate)} tarihindeki ödeme anında kayıt altına alınan varlık ve borç anlık görüntüsünü (snapshot) göstermektedir.'
                           : 'This screen displays the historical snapshot of assets and liabilities saved on ${DateFormat('dd MMMM yyyy').format(recordDate)}.',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
                         height: 1.4,
                       ),

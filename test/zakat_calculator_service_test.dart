@@ -623,5 +623,78 @@ void main() {
       expect(result.agricultureZakat, equals(10000.0));
       expect(result.zakatToPay, equals(10000.0));
     });
+
+    test('18. Döküm Alanları: zakatableAssets, deductedDebts ve exemptJewelry mezhebe göre doğru hesaplanmalıdır', () {
+      final assets = [
+        AssetModel(
+          id: '1',
+          name: 'Nakit',
+          category: AssetCategory.cash,
+          value: 700000.0,
+          details: {'currency': 'TRY', 'originalAmount': '700000'},
+        ),
+        AssetModel(
+          id: '2',
+          name: 'Ziynet Altın',
+          category: AssetCategory.gold,
+          value: 100 * testGoldRate,
+          details: {
+            'goldType': 'Gram',
+            'purity': '24',
+            'quantity': '100',
+            'isJewelry': true,
+          },
+        ),
+        AssetModel(
+          id: '3',
+          name: 'Kısa Vadeli Borç',
+          category: AssetCategory.debt,
+          value: 100000.0,
+          details: {
+            'currency': 'TRY',
+            'originalAmount': '100000',
+            'isShortTerm': true,
+          },
+        ),
+      ];
+
+      final jewelryVal = 100 * testGoldRate;
+
+      // Hanefi: ziynet tabi, borç düşülür
+      final hanefiResult = service.calculate(
+        appState: createAppState(sect: Sect.hanefi),
+        assets: assets,
+        goldRate: testGoldRate,
+        silverRate: testSilverRate,
+        exchangeRates: testRates,
+      );
+      expect(hanefiResult.zakatableAssets, equals(700000.0 + jewelryVal));
+      expect(hanefiResult.deductedDebts, equals(100000.0));
+      expect(hanefiResult.exemptJewelry, equals(0.0));
+
+      // Şafii: ziynet muaf, borç düşülmez
+      final safiResult = service.calculate(
+        appState: createAppState(sect: Sect.safi),
+        assets: assets,
+        goldRate: testGoldRate,
+        silverRate: testSilverRate,
+        exchangeRates: testRates,
+      );
+      expect(safiResult.zakatableAssets, equals(700000.0));
+      expect(safiResult.deductedDebts, equals(0.0));
+      expect(safiResult.exemptJewelry, equals(jewelryVal));
+
+      // Maliki: ziynet muaf, borç düşülür
+      final malikiResult = service.calculate(
+        appState: createAppState(sect: Sect.maliki),
+        assets: assets,
+        goldRate: testGoldRate,
+        silverRate: testSilverRate,
+        exchangeRates: testRates,
+      );
+      expect(malikiResult.zakatableAssets, equals(700000.0));
+      expect(malikiResult.deductedDebts, equals(100000.0));
+      expect(malikiResult.exemptJewelry, equals(jewelryVal));
+    });
   });
 }
