@@ -200,7 +200,9 @@ class _AgricultureAssetFormState extends ConsumerState<AgricultureAssetForm> {
                       value: amountTRY,
                       details: {
                         'irrigationType': _irrigationType,
-                        'quantityKg': ?quantityKg,
+                        // hive_generator's analyzer can't parse `'quantityKg': ?quantityKg` (Dart 3.8+).
+                        // ignore: use_null_aware_elements
+                        if (quantityKg != null) 'quantityKg': quantityKg,
                       },
                     );
                     final box = Hive.box<AssetModel>('assets');
