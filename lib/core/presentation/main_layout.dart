@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:in_app_update/in_app_update.dart';
 import '../providers/app_state_provider.dart';
 import '../domain/enums.dart';
 import '../services/notification_service.dart';
@@ -23,18 +26,29 @@ class MainLayout extends ConsumerStatefulWidget {
   ConsumerState<MainLayout> createState() => _MainLayoutState();
 }
 
-class _MainLayoutState extends ConsumerState<MainLayout> {
+class _MainLayoutState extends ConsumerState<MainLayout>
+    with WidgetsBindingObserver {
   late final PageController _pageController;
+  final VersionCheckService _versionCheckService = VersionCheckService();
   int _currentIndex = 0;
+  bool _isCheckingUpdate = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _pageController = PageController(initialPage: _currentIndex);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _runVersionCheck();
       _rescheduleZakatRemindersIfNeeded();
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkPendingUpdateOnResume();
+    }
   }
 
   Future<void> _rescheduleZakatRemindersIfNeeded() async {
@@ -58,11 +72,78 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
   }
 
   Future<void> _runVersionCheck() async {
-    final service = VersionCheckService();
-    final result = await service.checkVersion();
-    if (result != null && result.shouldUpdate && mounted) {
-      _showUpdateDialog(result);
+    if (_isCheckingUpdate) return;
+    _isCheckingUpdate = true;
+    try {
+      final decision = await _versionCheckService.evaluateUpdate();
+      if (!mounted) return;
+      switch (decision.action) {
+        case UpdateAction.completeFlexibleInstall:
+          _showFlexibleUpdateReadySnackBar();
+        case UpdateAction.performImmediate:
+          await _versionCheckService.performImmediateUpdate();
+        case UpdateAction.startFlexible:
+          final result = await _versionCheckService.startFlexibleUpdate();
+          if (result == AppUpdateResult.success && mounted) {
+            _showFlexibleUpdateReadySnackBar();
+          }
+        case UpdateAction.showFallbackDialog:
+          final fallback = decision.fallbackResult;
+          if (fallback != null) {
+            _showUpdateDialog(fallback);
+          }
+        case UpdateAction.none:
+        case UpdateAction.unavailable:
+          break;
+      }
+    } finally {
+      _isCheckingUpdate = false;
     }
+  }
+
+  Future<void> _checkPendingUpdateOnResume() async {
+    if (_isCheckingUpdate) return;
+    _isCheckingUpdate = true;
+    try {
+      final decision = await _versionCheckService.evaluateUpdate();
+      if (!mounted) return;
+      switch (decision.action) {
+        case UpdateAction.completeFlexibleInstall:
+          _showFlexibleUpdateReadySnackBar();
+        case UpdateAction.performImmediate:
+          await _versionCheckService.performImmediateUpdate();
+        case UpdateAction.startFlexible:
+        case UpdateAction.showFallbackDialog:
+        case UpdateAction.none:
+        case UpdateAction.unavailable:
+          break;
+      }
+    } finally {
+      _isCheckingUpdate = false;
+    }
+  }
+
+  void _showFlexibleUpdateReadySnackBar() {
+    if (!mounted) return;
+    final isTr = ref.read(appStateProvider).language == Language.tr;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 15),
+        content: Text(
+          isTr
+              ? 'Güncelleme indirildi. Kurulumu tamamlamak için yeniden başlatın.'
+              : 'Update downloaded. Restart to finish installing.',
+        ),
+        action: SnackBarAction(
+          label: isTr ? 'Yeniden Başlat' : 'Restart',
+          onPressed: () {
+            unawaited(_versionCheckService.completeFlexibleUpdate());
+          },
+        ),
+      ),
+    );
   }
 
   void _showUpdateDialog(VersionCheckResult result) {
@@ -124,6 +205,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pageController.dispose();
     super.dispose();
   }

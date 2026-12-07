@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:in_app_update/in_app_update.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/domain/enums.dart';
 import '../../../core/domain/app_state.dart';
 import '../../../core/providers/app_state_provider.dart';
@@ -13,6 +17,7 @@ import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/hijri_date_helper.dart';
 import '../../../core/utils/rate_freshness.dart';
 import '../../../core/utils/sect_labels.dart';
+import '../../../core/utils/version_check_service.dart';
 import '../../assets/domain/asset_model.dart';
 import '../../history/domain/history_model.dart';
 import '../../exchange_rates/presentation/exchange_rate_provider.dart';
@@ -34,6 +39,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   String _version = '1.0.0';
+  bool _isCheckingUpdate = false;
 
   @override
   void initState() {
@@ -695,6 +701,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.system_update_rounded, color: AppColors.primary, size: 20),
+                ),
+                title: Text(
+                  isTr ? 'Güncellemeleri Denetle' : 'Check for Updates',
+                  style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
+                ),
+                subtitle: Text(
+                  'v$_version',
+                  style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                ),
+                trailing: _isCheckingUpdate
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                      )
+                    : const Icon(Icons.chevron_right_rounded, color: Colors.grey),
+                onTap: _isCheckingUpdate ? null : () => _handleManualUpdateCheck(isTr),
+              ),
+              const Divider(height: 1, indent: 64),
+              ListTile(
+                leading: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
                     color: Colors.red.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -1160,6 +1194,99 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           behavior: SnackBarBehavior.floating,
         ),
       );
+    }
+  }
+
+  Future<void> _handleManualUpdateCheck(bool isTr) async {
+    setState(() => _isCheckingUpdate = true);
+    final service = VersionCheckService();
+    try {
+      final decision = await service.evaluateUpdate();
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+
+      switch (decision.action) {
+        case UpdateAction.completeFlexibleInstall:
+          unawaited(service.completeFlexibleUpdate());
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(isTr ? 'Güncelleme uygulanıyor...' : 'Applying update...'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        case UpdateAction.performImmediate:
+          await service.performImmediateUpdate();
+        case UpdateAction.startFlexible:
+          final res = await service.startFlexibleUpdate();
+          if (res == AppUpdateResult.success && mounted) {
+            messenger.showSnackBar(
+              SnackBar(
+                duration: const Duration(seconds: 15),
+                content: Text(
+                  isTr
+                      ? 'Güncelleme indirildi. Kurulumu tamamlamak için yeniden başlatın.'
+                      : 'Update downloaded. Restart to finish installing.',
+                ),
+                action: SnackBarAction(
+                  label: isTr ? 'Yeniden Başlat' : 'Restart',
+                  onPressed: () {
+                    unawaited(service.completeFlexibleUpdate());
+                  },
+                ),
+              ),
+            );
+          }
+        case UpdateAction.showFallbackDialog:
+          final uri = Uri.parse(
+            decision.fallbackResult?.updateUrl ?? VersionCheckService.defaultPlayStoreUrl,
+          );
+          await _launchExternalUrl(uri, isTr);
+        case UpdateAction.none:
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(
+                isTr ? 'Uygulamanız güncel (v$_version).' : 'Your app is up to date (v$_version).',
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        case UpdateAction.unavailable:
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(
+                isTr
+                    ? 'Google Play güncelleme kontrolü şu an kullanılamıyor.'
+                    : 'Google Play update check is currently unavailable.',
+              ),
+              behavior: SnackBarBehavior.floating,
+              action: SnackBarAction(
+                label: 'Play Store',
+                onPressed: () {
+                  unawaited(
+                    _launchExternalUrl(Uri.parse(VersionCheckService.defaultPlayStoreUrl), isTr),
+                  );
+                },
+              ),
+            ),
+          );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isCheckingUpdate = false);
+      }
+    }
+  }
+
+  Future<void> _launchExternalUrl(Uri uri, bool isTr) async {
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(isTr ? 'Bağlantı açılamadı.' : 'Could not open link.')),
+        );
+      }
     }
   }
 }
