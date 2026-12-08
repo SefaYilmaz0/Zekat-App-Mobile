@@ -12,17 +12,48 @@ import '../../assets/domain/asset_model.dart';
 import '../../calculator/domain/calculation_result.dart';
 
 class PdfReportService {
+  static pw.ThemeData buildPdfTheme({
+    required pw.Font base,
+    required pw.Font bold,
+    required pw.Font italic,
+    required pw.Font boldItalic,
+  }) {
+    return pw.ThemeData.withFont(
+      base: base,
+      bold: bold,
+      italic: italic,
+      boldItalic: boldItalic,
+      fontFallback: [base],
+    );
+  }
+
   static Future<Uint8List> generateReport({
     required CalculationResult calc,
     required List<AssetModel> assets,
     required AppState appState,
     required bool isTr,
+    pw.Font? baseFont,
+    pw.Font? boldFont,
+    pw.Font? italicFont,
+    pw.Font? boldItalicFont,
   }) async {
     final pdf = pw.Document();
 
-    // Google Font'u asenkron olarak yükle (Türkçe karakter desteği için)
-    final font = await PdfGoogleFonts.robotoRegular();
-    final boldFont = await PdfGoogleFonts.robotoBold();
+    // Google Fonts'u paralel olarak yükle (normal, kalın ve italik Türkçe karakter desteği için)
+    final fonts = await Future.wait<pw.Font>([
+      baseFont != null ? Future.value(baseFont) : PdfGoogleFonts.robotoRegular(),
+      boldFont != null ? Future.value(boldFont) : PdfGoogleFonts.robotoBold(),
+      italicFont != null
+          ? Future.value(italicFont)
+          : PdfGoogleFonts.robotoItalic(),
+      boldItalicFont != null
+          ? Future.value(boldItalicFont)
+          : PdfGoogleFonts.robotoBoldItalic(),
+    ]);
+    final font = fonts[0];
+    final resolvedBoldFont = fonts[1];
+    final resolvedItalicFont = fonts[2];
+    final resolvedBoldItalicFont = fonts[3];
 
     final sym = appState.currency.symbol;
     final dateStr =
@@ -39,9 +70,11 @@ class PdfReportService {
 
     pdf.addPage(
       pw.MultiPage(
-        theme: pw.ThemeData.withFont(
+        theme: buildPdfTheme(
           base: font,
-          bold: boldFont,
+          bold: resolvedBoldFont,
+          italic: resolvedItalicFont,
+          boldItalic: resolvedBoldItalicFont,
         ),
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(32),
