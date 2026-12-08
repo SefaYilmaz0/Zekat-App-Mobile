@@ -267,13 +267,16 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
         color: Theme.of(context).scaffoldBackgroundColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 24,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
-      child: SingleChildScrollView(
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 24,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+          ),
+          child: SingleChildScrollView(
         child: Form(
           key: _formKey,
           child: Column(
@@ -491,6 +494,8 @@ class _ZakatPaymentDialogState extends ConsumerState<ZakatPaymentDialog> {
               ),
             ],
           ),
+        ),
+      ),
         ),
       ),
     );

@@ -47,6 +47,27 @@ class AppAssetTile extends StatelessWidget {
     }
   }
 
+  static String getCategoryLabel(AssetCategory category, {required bool isTr}) {
+    switch (category) {
+      case AssetCategory.gold:
+        return isTr ? 'ALTIN' : 'GOLD';
+      case AssetCategory.silver:
+        return isTr ? 'GÜMÜŞ' : 'SILVER';
+      case AssetCategory.cash:
+        return isTr ? 'NAKİT' : 'CASH';
+      case AssetCategory.receivable:
+        return isTr ? 'ALACAK' : 'RECEIVABLE';
+      case AssetCategory.debt:
+        return isTr ? 'BORÇ' : 'DEBT';
+      case AssetCategory.livestock:
+        return isTr ? 'HAYVANCILIK' : 'LIVESTOCK';
+      case AssetCategory.agriculture:
+        return isTr ? 'TARIM' : 'AGRICULTURE';
+      case AssetCategory.trade:
+        return isTr ? 'TİCARİ MAL' : 'TRADE';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -103,7 +124,7 @@ class AppAssetTile extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          asset.category.name.toUpperCase(),
+                          getCategoryLabel(asset.category, isTr: isTr),
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
