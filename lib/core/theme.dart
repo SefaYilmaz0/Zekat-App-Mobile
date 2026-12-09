@@ -67,6 +67,18 @@ class AppTheme {
         onPrimary: textMainLight,
         onSecondary: Colors.white,
         onSurface: textMainLight,
+        inverseSurface: Color(0xFF2E2A21),
+        onInverseSurface: Colors.white,
+        inversePrimary: primary,
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: Color(0xFF2E2A21),
+        contentTextStyle: TextStyle(color: Colors.white, fontSize: 13),
+        actionTextColor: primary,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+        ),
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: backgroundLight,
@@ -100,6 +112,18 @@ class AppTheme {
         onPrimary: textMainDark,
         onSecondary: Colors.white,
         onSurface: textMainDark,
+        inverseSurface: Color(0xFF3A3224),
+        onInverseSurface: Colors.white,
+        inversePrimary: primary,
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: Color(0xFF3A3224),
+        contentTextStyle: TextStyle(color: Colors.white, fontSize: 13),
+        actionTextColor: primary,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+        ),
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: backgroundDark,

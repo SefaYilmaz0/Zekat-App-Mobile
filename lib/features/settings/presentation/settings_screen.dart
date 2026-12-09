@@ -28,6 +28,7 @@ import '../../../core/services/notification_service.dart';
 import '../../../core/theme.dart';
 import '../../../core/presentation/widgets/app_card.dart';
 import '../../../core/presentation/widgets/app_form_controls.dart';
+import '../../../core/presentation/widgets/update_ready_dialog.dart';
 import '../../../core/presentation/widgets/havl_date_dialog.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -1208,34 +1209,39 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
       switch (decision.action) {
         case UpdateAction.completeFlexibleInstall:
-          unawaited(service.completeFlexibleUpdate());
           messenger.showSnackBar(
             SnackBar(
-              content: Text(isTr ? 'Güncelleme uygulanıyor...' : 'Applying update...'),
+              duration: const Duration(seconds: 6),
+              content: Text(
+                isTr
+                    ? 'Güncelleme kuruluyor, uygulama yeniden başlatılacak...'
+                    : 'Installing update, the app will restart...',
+              ),
               behavior: SnackBarBehavior.floating,
             ),
           );
+          unawaited(service.completeFlexibleUpdate());
         case UpdateAction.performImmediate:
           await service.performImmediateUpdate();
         case UpdateAction.startFlexible:
           final res = await service.startFlexibleUpdate();
           if (res == AppUpdateResult.success && mounted) {
-            messenger.showSnackBar(
-              SnackBar(
-                duration: const Duration(seconds: 15),
-                content: Text(
-                  isTr
-                      ? 'Güncelleme indirildi. Kurulumu tamamlamak için yeniden başlatın.'
-                      : 'Update downloaded. Restart to finish installing.',
+            final confirmed = await UpdateReadyDialog.show(context, isTr: isTr);
+            if (confirmed == true && mounted) {
+              messenger.hideCurrentSnackBar();
+              messenger.showSnackBar(
+                SnackBar(
+                  duration: const Duration(seconds: 6),
+                  content: Text(
+                    isTr
+                        ? 'Güncelleme kuruluyor, uygulama yeniden başlatılacak...'
+                        : 'Installing update, the app will restart...',
+                  ),
+                  behavior: SnackBarBehavior.floating,
                 ),
-                action: SnackBarAction(
-                  label: isTr ? 'Yeniden Başlat' : 'Restart',
-                  onPressed: () {
-                    unawaited(service.completeFlexibleUpdate());
-                  },
-                ),
-              ),
-            );
+              );
+              unawaited(service.completeFlexibleUpdate());
+            }
           }
         case UpdateAction.showFallbackDialog:
           final uri = Uri.parse(

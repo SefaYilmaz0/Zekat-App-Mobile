@@ -17,6 +17,7 @@ import '../../features/settings/presentation/settings_screen.dart';
 import '../../core/theme.dart';
 
 import '../utils/version_check_service.dart';
+import 'widgets/update_ready_dialog.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class MainLayout extends ConsumerStatefulWidget {
@@ -32,6 +33,8 @@ class _MainLayoutState extends ConsumerState<MainLayout>
   final VersionCheckService _versionCheckService = VersionCheckService();
   int _currentIndex = 0;
   bool _isCheckingUpdate = false;
+  bool _isUpdateReadyDialogOpen = false;
+  bool _dismissedUpdateReadyThisSession = false;
 
   @override
   void initState() {
@@ -79,13 +82,13 @@ class _MainLayoutState extends ConsumerState<MainLayout>
       if (!mounted) return;
       switch (decision.action) {
         case UpdateAction.completeFlexibleInstall:
-          _showFlexibleUpdateReadySnackBar();
+          await _promptCompleteFlexibleUpdate(forcePrompt: true);
         case UpdateAction.performImmediate:
           await _versionCheckService.performImmediateUpdate();
         case UpdateAction.startFlexible:
           final result = await _versionCheckService.startFlexibleUpdate();
           if (result == AppUpdateResult.success && mounted) {
-            _showFlexibleUpdateReadySnackBar();
+            await _promptCompleteFlexibleUpdate(forcePrompt: true);
           }
         case UpdateAction.showFallbackDialog:
           final fallback = decision.fallbackResult;
@@ -109,7 +112,7 @@ class _MainLayoutState extends ConsumerState<MainLayout>
       if (!mounted) return;
       switch (decision.action) {
         case UpdateAction.completeFlexibleInstall:
-          _showFlexibleUpdateReadySnackBar();
+          await _promptCompleteFlexibleUpdate();
         case UpdateAction.performImmediate:
           await _versionCheckService.performImmediateUpdate();
         case UpdateAction.startFlexible:
@@ -123,27 +126,36 @@ class _MainLayoutState extends ConsumerState<MainLayout>
     }
   }
 
-  void _showFlexibleUpdateReadySnackBar() {
-    if (!mounted) return;
+  Future<void> _promptCompleteFlexibleUpdate({bool forcePrompt = false}) async {
+    if (!mounted ||
+        _isUpdateReadyDialogOpen ||
+        (!forcePrompt && _dismissedUpdateReadyThisSession)) {
+      return;
+    }
+    _isUpdateReadyDialogOpen = true;
     final isTr = ref.read(appStateProvider).language == Language.tr;
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        duration: const Duration(seconds: 15),
-        content: Text(
-          isTr
-              ? 'Güncelleme indirildi. Kurulumu tamamlamak için yeniden başlatın.'
-              : 'Update downloaded. Restart to finish installing.',
-        ),
-        action: SnackBarAction(
-          label: isTr ? 'Yeniden Başlat' : 'Restart',
-          onPressed: () {
-            unawaited(_versionCheckService.completeFlexibleUpdate());
-          },
-        ),
-      ),
-    );
+    try {
+      final confirmed = await UpdateReadyDialog.show(context, isTr: isTr);
+      if (confirmed == true && mounted) {
+        final messenger = ScaffoldMessenger.of(context);
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 6),
+            content: Text(
+              isTr
+                  ? 'Güncelleme kuruluyor, uygulama yeniden başlatılacak...'
+                  : 'Installing update, the app will restart...',
+            ),
+          ),
+        );
+        unawaited(_versionCheckService.completeFlexibleUpdate());
+      } else {
+        _dismissedUpdateReadyThisSession = true;
+      }
+    } finally {
+      _isUpdateReadyDialogOpen = false;
+    }
   }
 
   void _showUpdateDialog(VersionCheckResult result) {
